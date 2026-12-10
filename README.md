@@ -1,0 +1,78 @@
+# Growth and Goals
+
+A tracker where creators log their monthly platform stats and income by hand and fund their goals with after-tax money. Free to use, with a one-time $19 Pro upgrade or a Pro code.
+
+## What's here (Phase 2: Foundation)
+
+| Path | What it is |
+|---|---|
+| `supabase/migrations/0001_foundation.sql` | All tables, security rules, free-plan limits, Pro codes, delete account |
+| `docs/` | The website (served by GitHub Pages at track.tommyspijkers.com). `docs/index.html` is the sign-in page: login link by email, account status, Pro code box |
+| `docs/config.js` | Your Supabase URL and anon key go here |
+| `tests/schema.test.mjs` | 14 checks of the database rules, run in a local Postgres (`npm install`, then `npm test`) |
+
+## Setup: steps only you can do
+
+These need your own accounts, so they're done by you. Each takes a few minutes.
+
+### 1. Create the Supabase project
+
+1. Sign up at [supabase.com](https://supabase.com) and create a new project (free plan). Pick the region closest to most of your audience.
+2. Open **SQL Editor**, paste in all of `supabase/migrations/0001_foundation.sql` and click **Run**.
+3. Open **Project Settings → API**. Copy the **Project URL** and the **anon public** key into `docs/config.js`. (The anon key is safe to publish; the security rules protect the data. Never put the `service_role` key in the page.)
+4. Open **Authentication → URL Configuration**:
+   - **Site URL:** where the app lives. For testing: `http://localhost:8765/creator-tracker/docs/index.html`
+   - **Redirect URLs:** add the same address (and later your real domain).
+
+You can test sign-in now. Supabase's built-in email sends only a few emails an hour, which is enough for testing.
+
+### 2. Test it
+
+1. Open the page, enter your email and click **Email me a login link**.
+2. Open the link from your email. The page shows your account on the Free plan.
+3. In Supabase, **Table Editor → profiles** now has your row.
+4. In the **SQL Editor**, run `select public.create_pro_code();` and copy the code it returns.
+5. Enter that code in the **Have a Pro code?** box. Your plan switches to Pro.
+
+### 3. Connect Resend (before real users)
+
+Needs your domain, so do this once the product name is chosen.
+
+1. Sign up at [resend.com](https://resend.com), add your domain under **Domains**, and add the DNS records it shows at your domain registrar. Wait until it says **Verified**.
+2. Create an **API key** (sending access).
+3. In Supabase, **Authentication → Emails → SMTP Settings**, turn on custom SMTP:
+   - Host `smtp.resend.com`, port `465`, username `resend`, password = the API key
+   - Sender email e.g. `login@yourdomain.com`, sender name `Growth and Goals`
+4. Optional: in **Authentication → Emails → Templates**, edit the "Magic Link" email text.
+
+## Making Pro codes
+
+Run these in the Supabase SQL Editor:
+
+```sql
+-- One winner (single use, never expires)
+select public.create_pro_code(1, null, 'Dec giveaway, YouTube comments');
+
+-- 50 uses, expires in 30 days
+select public.create_pro_code(50, now() + interval '30 days', 'Video shout-out');
+
+-- Who used which code
+select c.code, c.note, r.email, r.redeemed_at
+from code_redemptions r join promo_codes c on c.id = r.code_id
+order by r.redeemed_at desc;
+```
+
+## Rules the database enforces
+
+- Each user can read and change only their own rows.
+- Only the server can turn on Pro (a payment or a valid code). The browser can't.
+- Free plan: 1 platform, 3 revenue streams, 1 open goal without a picture. Bought goals don't count toward the limit.
+- Pro codes: 5 wrong tries per hour per account. Codes avoid look-alike characters (no 0/O, 1/I/L).
+- Deleting an account removes all of its data. The record of which email redeemed a code is kept.
+- Showing only the last 3 months on Free is done in the app; older months stay stored.
+
+## Not built yet
+
+- Adding opted-in users to a Resend marketing audience (needs a small server function)
+- The tracker itself: setup steps, monthly entry, dashboard, goals (Phase 3)
+- $19 payment and charts (Phase 4)

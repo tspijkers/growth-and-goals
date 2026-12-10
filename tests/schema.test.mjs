@@ -1,0 +1,172 @@
+// Runs the migration in an in-memory Postgres (PGlite) with a stand-in for
+// Supabase's auth schema, then checks security, free limits and Pro codes.
+// Usage: npm test
+import { PGlite } from '@electric-sql/pglite';
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+
+const db = new PGlite();
+const migration = readFileSync(new URL('../supabase/migrations/0001_foundation.sql', import.meta.url), 'utf8');
+
+// Minimal stand-in for what Supabase provides.
+await db.exec(`
+  create role anon nologin;
+  create role authenticated nologin;
+  create schema auth;
+  create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb default '{}');
+  create function auth.uid() returns uuid language sql stable as
+    $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  grant usage on schema auth, public to anon, authenticated;
+  grant execute on function auth.uid() to anon, authenticated;
+  -- Supabase's default: new tables are fully granted to these roles.
+  alter default privileges in schema public grant all on tables to anon, authenticated;
+`);
+await db.exec(migration);
+
+const A = '11111111-1111-1111-1111-111111111111';
+const B = '22222222-2222-2222-2222-222222222222';
+await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, 'a@test.dev', '{"marketing_opt_in": true}')`, [A]);
+await db.query(`insert into auth.users (id, email) values ($1, 'b@test.dev')`, [B]);
+
+// Run statements as a signed-in user, inside a transaction that is kept.
+async function as(uid, sql, params = []) {
+  await db.exec('begin');
+  try {
+    await db.exec(`set local role authenticated; select set_config('request.jwt.claim.sub', '${uid}', true);`);
+    const r = await db.query(sql, params);
+    await db.exec('commit');
+    return r.rows;
+  } catch (e) {
+    await db.exec('rollback');
+    throw e;
+  }
+}
+async function rejects(promise, pattern, label) {
+  await assert.rejects(promise, pattern, label);
+}
+
+let passed = 0;
+async function test(name, fn) {
+  await fn();
+  passed++;
+  console.log('  ok  ' + name);
+}
+
+await test('sign-up creates a profile with the opt-in from the form', async () => {
+  const [a] = await as(A, 'select email, marketing_opt_in, is_pro from profiles');
+  assert.deepEqual(a, { email: 'a@test.dev', marketing_opt_in: true, is_pro: false });
+  const [b] = await as(B, 'select marketing_opt_in from profiles');
+  assert.equal(b.marketing_opt_in, false);
+});
+
+await test('a user sees only their own profile', async () => {
+  const rows = await as(A, 'select id from profiles');
+  assert.deepEqual(rows.map(r => r.id), [A]);
+});
+
+await test('a user can change settings but not turn on Pro', async () => {
+  await as(A, `update profiles set currency = 'EUR', tax_rate = 35`);
+  await rejects(as(A, 'update profiles set is_pro = true'), /permission denied/);
+  const [a] = await db.query('select currency, is_pro from profiles where id = $1', [A]).then(r => r.rows);
+  assert.deepEqual(a, { currency: 'EUR', is_pro: false });
+});
+
+await test('free plan: 1 platform', async () => {
+  await as(A, `insert into platforms (platform, account_name) values ('YouTube', '@a')`);
+  await rejects(as(A, `insert into platforms (platform, account_name) values ('TikTok', '@a')`), /free_limit:platforms/);
+});
+
+await test('free plan: 3 revenue streams', async () => {
+  await as(A, `insert into streams (name) values ('Brand deals'), ('Affiliate'), ('Products')`);
+  await rejects(as(A, `insert into streams (name) values ('Views')`), /free_limit:streams/);
+});
+
+await test('free plan: 1 open goal, no picture; a bought goal frees the slot', async () => {
+  await rejects(as(A, `insert into goals (name, price, image_path) values ('Watch', 5000, 'a/watch.jpg')`), /free_limit:goal_picture/);
+  await as(A, `insert into goals (name, price) values ('Watch', 5000)`);
+  await rejects(as(A, `insert into goals (name, price) values ('Car', 90000)`), /free_limit:goals/);
+  await as(A, `update goals set bought_on = '2027-03-01', bought_price = 4900 where name = 'Watch'`);
+  await as(A, `insert into goals (name, price) values ('Car', 90000)`);
+});
+
+await test('monthly entries are private and cannot point at another user\'s rows', async () => {
+  const [m] = await as(A, `insert into months (month) values ('2027-01-01') returning id`);
+  const [s] = await as(A, `select id from streams limit 1`);
+  await as(A, `insert into stream_income (month_id, stream_id, amount) values ($1, $2, 1200)`, [m.id, s.id]);
+  assert.equal((await as(B, 'select * from stream_income')).length, 0);
+  assert.equal((await as(B, 'select * from months')).length, 0);
+  // B tries to attach income to A's month: refused by the composite key.
+  const [bs] = await as(B, `insert into streams (name) values ('Mine') returning id`);
+  await rejects(as(B, `insert into stream_income (month_id, stream_id, amount) values ($1, $2, 5)`, [m.id, bs.id]), /foreign key|violates/);
+  // B tries to write a row claiming to be A: refused by row-level security.
+  await rejects(as(B, `insert into months (user_id, month) values ($1, '2027-06-01')`, [A]), /row-level security/);
+  await as(B, `update months set month = '2027-09-01' where id = $1`, [m.id]); // touches nothing
+  assert.equal((await db.query('select month::text from months where id = $1', [m.id])).rows[0].month, '2027-01-01');
+  await rejects(as(A, `insert into months (month) values ('2027-01-15')`), /check constraint/);
+});
+
+await test('users cannot read or make Pro codes', async () => {
+  await rejects(as(A, 'select * from promo_codes'), /permission denied/);
+  await rejects(as(A, 'select public.create_pro_code()'), /permission denied/);
+});
+
+await test('a giveaway code turns on Pro once, then is used up', async () => {
+  const code = (await db.query('select public.create_pro_code() as c')).rows[0].c;
+  assert.match(code, /^PRO-[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$/);
+  const [r] = await as(A, 'select public.redeem_pro_code($1) as r', [code.toLowerCase().replace('-', ' - ')]);
+  assert.equal(r.r, 'ok');
+  const [a] = await as(A, 'select is_pro, pro_source from profiles');
+  assert.deepEqual(a, { is_pro: true, pro_source: 'code' });
+  const [again] = await as(A, 'select public.redeem_pro_code($1) as r', [code]);
+  assert.equal(again.r, 'already_pro');
+  const [b] = await as(B, 'select public.redeem_pro_code($1) as r', [code]);
+  assert.equal(b.r, 'invalid_code');
+  const red = (await db.query('select email from code_redemptions')).rows;
+  assert.deepEqual(red, [{ email: 'a@test.dev' }]);
+});
+
+await test('Pro lifts the limits', async () => {
+  await as(A, `insert into platforms (platform, account_name) values ('TikTok', '@a')`);
+  await as(A, `insert into streams (name) values ('Views')`);
+  await as(A, `insert into goals (name, price, image_path) values ('Trip', 8000, 'a/trip.jpg')`);
+});
+
+await test('wrong codes: 5 tries per hour, then blocked', async () => {
+  for (let i = 0; i < 4; i++) {
+    const [r] = await as(B, `select public.redeem_pro_code('PRO-WRNG-CODE') as r`);
+    assert.equal(r.r, 'invalid_code');
+  }
+  // That's 5 failures for B including the used-up code above.
+  const good = (await db.query(`select public.create_pro_code(10, null, 'test') as c`)).rows[0].c;
+  const [blocked] = await as(B, 'select public.redeem_pro_code($1) as r', [good]);
+  assert.equal(blocked.r, 'too_many_attempts');
+});
+
+await test('expired codes are refused', async () => {
+  const C = '33333333-3333-3333-3333-333333333333';
+  await db.query(`insert into auth.users (id, email) values ($1, 'c@test.dev')`, [C]);
+  const old = (await db.query(`select public.create_pro_code(1, now() - interval '1 day') as c`)).rows[0].c;
+  const [r] = await as(C, 'select public.redeem_pro_code($1) as r', [old]);
+  assert.equal(r.r, 'invalid_code');
+});
+
+await test('signed-out visitors can do nothing', async () => {
+  await db.exec('begin; set local role anon;');
+  await rejects(db.query('select * from profiles'), /permission denied/);
+  await db.exec('rollback; begin; set local role anon;');
+  await rejects(db.query(`select public.redeem_pro_code('x')`), /permission denied/);
+  await db.exec('rollback');
+});
+
+await test('deleting an account removes all of its data', async () => {
+  await as(A, 'select public.delete_my_account()');
+  for (const t of ['profiles', 'platforms', 'streams', 'goals', 'months', 'stream_income']) {
+    const n = (await db.query(`select count(*)::int as n from ${t} where ${t === 'profiles' ? 'id' : 'user_id'} = $1`, [A])).rows[0].n;
+    assert.equal(n, 0, t);
+  }
+  // The giveaway record survives without the user link, so you keep the history.
+  const red = (await db.query('select user_id, email from code_redemptions')).rows;
+  assert.deepEqual(red, [{ user_id: null, email: 'a@test.dev' }]);
+});
+
+console.log(`\n${passed} tests passed`);

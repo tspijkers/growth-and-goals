@@ -9,6 +9,8 @@ A tracker where creators log their monthly platform stats and income by hand and
 | `supabase/migrations/0001_foundation.sql` | All tables, security rules, free-plan limits, Pro codes, delete account |
 | `docs/` | The website (served by GitHub Pages at track.tommyspijkers.com). `docs/index.html` is the sign-in page: login link by email, account status, Pro code box |
 | `docs/app.js`, `docs/styles.css` | The app: setup, dashboard, log a month, goals, settings |
+| `supabase/migrations/0005_payments.sql` | Pro purchases and refunds from Stripe |
+| `supabase/functions/stripe-webhook/index.ts` | Turns on Pro after a paid Stripe checkout; off after a full refund |
 | `supabase/migrations/0004_posts.sql` | Posts published per platform each month |
 | `supabase/migrations/0003_goal_modes.sql` | Yearly income goal, and undoing an achieved goal |
 | `supabase/migrations/0002_delete_by_email.sql` | Account deletion only after an emailed link is clicked |
@@ -25,7 +27,7 @@ These need your own accounts, so they're done by you. Each takes a few minutes.
 ### 1. Create the Supabase project
 
 1. Sign up at [supabase.com](https://supabase.com) and create a new project (free plan). Pick the region closest to most of your audience.
-2. Open **SQL Editor**, paste in all of `supabase/migrations/0001_foundation.sql` and click **Run**. Then do the same with `0002_delete_by_email.sql` `0003_goal_modes.sql` and `0004_posts.sql`.
+2. Open **SQL Editor**, paste in all of `supabase/migrations/0001_foundation.sql` and click **Run**. Then do the same with `0002_delete_by_email.sql` `0003_goal_modes.sql`, `0004_posts.sql` and `0005_payments.sql`.
 3. Open **Project Settings → API**. Copy the **Project URL** and the **anon public** key into `docs/config.js`. (The anon key is safe to publish; the security rules protect the data. Never put the `service_role` key in the page.)
 4. Open **Authentication → URL Configuration**:
    - **Site URL:** where the app lives. For testing: `http://localhost:8765/creator-tracker/docs/index.html`
@@ -83,3 +85,14 @@ order by r.redeemed_at desc;
 - Adding opted-in users to a Resend marketing audience (needs a small server function)
 - Goal pictures (Pro)
 - The $29 payment (Pro can be unlocked with a code for now)
+
+## Payments (Stripe Managed Payments)
+
+1. Stripe: a $29 one-time Pro product, a Payment Link with Managed Payments on,
+   and after payment redirect to `https://track.tommyspijkers.com/#/settings?paid=1`.
+2. Put the Payment Link in `docs/config.js` as `proPaymentLink`.
+3. Stripe webhook to `https://azsxzywoejzeltujmray.supabase.co/functions/v1/stripe-webhook`
+   with events `checkout.session.completed`, `checkout.session.async_payment_succeeded`
+   and `charge.refunded`.
+4. Supabase: deploy `stripe-webhook` with Verify JWT off, and set the secret
+   `STRIPE_WEBHOOK_SECRET` to the webhook's signing secret.

@@ -10,11 +10,13 @@ const migration = readFileSync(new URL('../supabase/migrations/0001_foundation.s
 const migration2 = readFileSync(new URL('../supabase/migrations/0002_delete_by_email.sql', import.meta.url), 'utf8');
 const migration3 = readFileSync(new URL('../supabase/migrations/0003_goal_modes.sql', import.meta.url), 'utf8');
 const migration4 = readFileSync(new URL('../supabase/migrations/0004_posts.sql', import.meta.url), 'utf8');
+const migration5 = readFileSync(new URL('../supabase/migrations/0005_payments.sql', import.meta.url), 'utf8');
 
 // Minimal stand-in for what Supabase provides.
 await db.exec(`
   create role anon nologin;
   create role authenticated nologin;
+  create role service_role nologin;
   create schema auth;
   create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb default '{}');
   create function auth.uid() returns uuid language sql stable as
@@ -30,6 +32,7 @@ await db.exec(migration);
 await db.exec(migration2);
 await db.exec(migration3);
 await db.exec(migration4);
+await db.exec(migration5);
 
 const A = '11111111-1111-1111-1111-111111111111';
 const B = '22222222-2222-2222-2222-222222222222';
@@ -187,6 +190,35 @@ await test('expired codes are refused', async () => {
   assert.equal(r.r, 'invalid_code');
 });
 
+await test('payments: users cannot record a purchase themselves', async () => {
+  await rejects(as(B, `select public.record_payment($1, 'o-x', 29, 'usd')`, [B]), /permission denied/);
+  await rejects(as(B, `select public.refund_payment('o-x')`), /permission denied/);
+});
+
+await test('payments: a paid order turns on Pro once; a refund turns it off', async () => {
+  const D = '44444444-4444-4444-4444-444444444444';
+  await db.query(`insert into auth.users (id, email) values ($1, 'd@test.dev')`, [D]);
+  const svc = async (sql, params) => { await db.exec('begin; set local role service_role;'); try { const r = (await db.query(sql, params)).rows[0].r; await db.exec('commit'); return r; } catch (e) { await db.exec('rollback'); throw e; } };
+  assert.equal(await svc(`select public.record_payment($1, 'order-1', 29, 'usd') as r`, [D]), 'ok');
+  assert.equal(await svc(`select public.record_payment($1, 'order-1', 29, 'usd') as r`, [D]), 'duplicate');
+  assert.equal(await svc(`select public.record_payment($1, 'order-2', 29, 'usd') as r`, ['55555555-5555-5555-5555-555555555555']), 'no_user');
+  let [p] = await as(D, 'select is_pro, pro_source from profiles');
+  assert.deepEqual(p, { is_pro: true, pro_source: 'payment' });
+  const [pay] = await as(D, 'select order_id, amount, currency from payments');
+  assert.equal(pay.order_id, 'order-1'); assert.equal(pay.currency, 'USD');
+  assert.equal(await svc(`select public.refund_payment('order-1') as r`), 'ok');
+  [p] = await as(D, 'select is_pro, pro_source from profiles');
+  assert.deepEqual(p, { is_pro: false, pro_source: null });
+  assert.equal(await svc(`select public.refund_payment('nope') as r`), 'unknown_order');
+  // Pro from a giveaway code is not taken away by refunding a later purchase.
+  const code = (await db.query(`select public.create_pro_code() as c`)).rows[0].c;
+  await as(D, 'select public.redeem_pro_code($1)', [code]);
+  await svc(`select public.record_payment($1, 'order-3', 29, 'usd') as r`, [D]);
+  await svc(`select public.refund_payment('order-3') as r`);
+  [p] = await as(D, 'select is_pro, pro_source from profiles');
+  assert.deepEqual(p, { is_pro: true, pro_source: 'code' });
+});
+
 await test('signed-out visitors can do nothing', async () => {
   await db.exec('begin; set local role anon;');
   await rejects(db.query('select * from profiles'), /permission denied/);
@@ -215,7 +247,7 @@ await test('deleting an account removes all of its data', async () => {
     assert.equal(n, 0, t);
   }
   // The giveaway record survives without the user link, so you keep the history.
-  const red = (await db.query('select user_id, email from code_redemptions')).rows;
+  const red = (await db.query(`select user_id, email from code_redemptions where email = 'a@test.dev'`)).rows;
   assert.deepEqual(red, [{ user_id: null, email: 'a@test.dev' }]);
 });
 

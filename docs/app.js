@@ -726,18 +726,37 @@ async function moveGoal(id, dir) {
 // ---------------------------------------------------------------------------
 // Settings
 // ---------------------------------------------------------------------------
-function viewSettings() {
+// Back from Stripe (#/settings?paid=1): Pro turns on once Stripe's webhook
+// has reached us, usually within seconds. Check again for up to a minute.
+let paidWatch = 0;
+function watchPayment() {
+  if (paidWatch) return;
+  let tries = 0;
+  paidWatch = setInterval(async () => {
+    tries++;
+    const { data } = await sb.from('profiles').select('*').single();
+    if (data?.is_pro || tries >= 30) {
+      clearInterval(paidWatch); paidWatch = 0;
+      if (data?.is_pro) { await loadAll(); toast('Welcome to Pro! Everything is unlocked.'); history.replaceState(null, '', '#/settings'); route(); }
+      else { history.replaceState(null, '', '#/settings'); route(); toast('Your payment is still being confirmed. Refresh in a minute, or contact us if Pro doesn\'t turn on.', true); }
+    }
+  }, 2000);
+}
+
+function viewSettings(params) {
   const pro = isPro();
+  const paying = !pro && params?.get('paid') === '1';
+  if (paying) watchPayment();
   const head = (title, note) => `<div class="set-head"><h2>${title}</h2>${note ? `<p class="sub">${note}</p>` : ''}</div>`;
   const saveRow = '<div class="set-save"><button class="btn primary" type="submit">Save changes</button></div>';
 
   main(`<div class="wrap narrow page" style="gap:24px">
   <h1>Settings</h1>
 
-  ${pro ? `<section class="card pad pro">${head('Your plan: Pro', 'Unlimited platforms, streams and goals, all your history and charts. Thank you!')}</section>` : `
+  ${paying ? `<section class="card pad pro">${head('Thank you! Finishing your upgrade…', 'Stripe is confirming your payment. Pro turns on here in a few seconds. You can stay on this page.')}</section>` : pro ? `<section class="card pad pro">${head('Your plan: Pro', 'Unlimited platforms, streams and goals, all your history and charts. Thank you!')}</section>` : `
   <section class="card pad pro">
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:16px">
-      ${head('Your plan: Free', 'Get Pro for $29 once, yours for life.')}
+      ${head('Your plan: Free', 'Get Pro for $29. One-time payment, no subscription.')}
       <button class="btn dark" type="button" data-act="upgrade">Upgrade to Pro</button>
     </div>
     <ul style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:15px;line-height:1.4">
@@ -1009,7 +1028,12 @@ document.addEventListener('click', (e) => {
       document.querySelector(`[data-rows="${kind}"] > .set-row:last-child input:not([hidden] input), [data-rows="${kind}"] > .set-row:last-child select`)?.focus();
     },
     'remove-row': () => { el.closest('.set-row').remove(); updateAddButtons(); },
-    upgrade: () => { toast('Payments open soon. Have a Pro code? Enter it below.'); $('code')?.focus(); },
+    upgrade: () => {
+      const url = window.CT_CONFIG.proPaymentLink;
+      if (!url) { toast('Payments open soon. Have a Pro code? Enter it below.'); $('code')?.focus(); return; }
+      const q = new URLSearchParams({ client_reference_id: S.session.user.id, prefilled_email: S.session.user.email });
+      location.href = `${url}${url.includes('?') ? '&' : '?'}${q}`;
+    },
     csv: downloadCsv,
     signout: () => sb.auth.signOut(),
     'delete-request': () => busy(el, requestDelete),

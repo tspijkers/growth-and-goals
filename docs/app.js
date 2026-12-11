@@ -347,6 +347,7 @@ function viewDashboard() {
 
   main(`<div class="wrap page">
   ${installBanner()}
+  ${yearCard()}
   <div class="page-head">
     <div><h1>Dashboard</h1><p class="sub" style="margin-top:6px;font-size:15px">${empty ? 'No months logged yet' : `Last month logged: ${monthName(last.key)}`}</p></div>
     <div class="btns">${empty ? '' : '<a class="btn" href="#/share">Share my progress</a>'}<a class="btn primary" href="#/log?m=${nextKey}">+ Log a month</a></div>
@@ -394,7 +395,6 @@ function viewDashboard() {
     })()}
   </section>
 
-  ${yearCard()}
   ${dealsCard()}
 
   <section class="section">
@@ -609,15 +609,15 @@ function chartLocked() {
 // ---------------------------------------------------------------------------
 const SITE = 'track.tommyspijkers.com';
 const SHARE_SIZES = { post: [1080, 1350, 'Post (4:5)'], story: [1080, 1920, 'Story (9:16)'] };
-const SHARE_PARTS = [['income', 'Income'], ['followers', 'Followers'], ['views', 'Views'], ['goal', 'Goal']];
+const SHARE_PARTS = [['followers', 'Followers'], ['views', 'Views'], ['income', 'Income'], ['goal', 'Goal']];
 
 // Sum of one stat over all platforms, or null when none was logged.
 const platformTotal = (r, k) => (r && S.platforms.some((p) => r.byPlatform[p.id]?.[k] != null) ? S.platforms.reduce((n, p) => n + Number(r.byPlatform[p.id]?.[k] || 0), 0) : null);
 
 function shareOptions(rows) {
-  const o = (S.ui.share ||= { size: 'post', show: { income: true, followers: true, views: true, goal: true }, hide: false, brand: true, split: false });
+  const o = (S.ui.share ||= { size: 'post', show: { income: true, followers: true, views: true, goal: true }, hide: false, split: false, theme: 'classic' });
   if (!rows.some((r) => r.key === o.month)) o.month = rows[0]?.key;
-  if (!isPro()) { o.brand = true; o.split = false; }
+  if (!isPro()) { o.split = false; o.theme = 'classic'; }
   return o;
 }
 
@@ -647,8 +647,9 @@ function viewShare() {
         ${pro ? '' : '<p class="sub small" style="margin-top:-6px">Pro can show each platform and revenue stream on its own.</p>'}
         <div style="height:1px;background:#eef0f3"></div>
         ${box('hide', 'Hide money amounts (show percentages only)', o.hide)}
-        ${box('brand', 'Show the app name', o.brand, pro ? '' : 'disabled')}
-        ${pro ? '' : '<p class="sub small" style="margin-top:-6px">Pro can remove the app name from the picture.</p>'}
+        <fieldset style="border:0;margin:0;padding:0"><legend class="field" style="font-size:13px;font-weight:600;margin-bottom:8px">Style</legend>
+          ${styleChips(o.theme, 'share-opt', !pro)}</fieldset>
+        ${pro ? '' : '<p class="sub small" style="margin-top:-6px">Pro unlocks the Midnight, Holiday, New Year and Sunset styles.</p>'}
         <p class="sub small" id="share-note"></p>
         <div class="btns" style="flex-direction:column">
           <button class="btn primary" type="button" data-act="share-download">Download picture</button>
@@ -669,7 +670,7 @@ function readShareOptions() {
   o.size = q('[name="size"]:checked')?.value || 'post';
   for (const [k] of SHARE_PARTS) o.show[k] = q(`[name="show:${k}"]`).checked;
   o.hide = q('[name="hide"]').checked;
-  o.brand = isPro() ? q('[name="brand"]').checked : true;
+  o.theme = isPro() ? q('[name="theme"]:checked')?.value || 'classic' : 'classic';
   o.split = isPro() && q('[name="split"]').checked;
 }
 
@@ -707,6 +708,70 @@ function shareFacts(key) {
   return facts;
 }
 
+// Picture styles. Classic is free; the others come with Pro.
+const SHARE_THEMES = {
+  classic: { label: 'Classic', stops: ['#e6efff', '#f6f7f9'], ink: '#14171f', quiet: '#5d6472', accent: '#2f6fde', ok: '#1f7a45', bad: '#b3261e', card: '#ffffff', line: '#e3e6eb', track: '#eef0f3', dim: 'rgba(20,23,31,.2)', up: '#eef8f2', down: '#fdecec', bar: '#1f8a4c', onAccent: '#ffffff' },
+  midnight: { label: 'Midnight', stops: ['#0c1633', '#13244f', '#1c46a0'], glow: 'rgba(242,193,78,.22)', ink: '#ffffff', quiet: 'rgba(255,255,255,.72)', accent: '#f2c14e', ok: '#6fe3a2', bad: '#ff9b91', card: 'rgba(255,255,255,.08)', line: 'rgba(255,255,255,.16)', track: 'rgba(255,255,255,.14)', dim: 'rgba(255,255,255,.38)', up: 'rgba(111,227,162,.16)', down: 'rgba(255,155,145,.16)', bar: '#f2c14e', onAccent: '#13244f' },
+  holiday: { label: 'Holiday', stops: ['#0a2e22', '#12553a', '#1b6a47'], glow: 'rgba(226,72,64,.32)', deco: 'snow', ink: '#ffffff', quiet: 'rgba(255,255,255,.76)', accent: '#f4c85a', ok: '#a6efbf', bad: '#ffb3a7', card: 'rgba(255,255,255,.09)', line: 'rgba(255,255,255,.18)', track: 'rgba(255,255,255,.15)', dim: 'rgba(255,255,255,.4)', up: 'rgba(166,239,191,.16)', down: 'rgba(255,179,167,.16)', bar: '#e2483f', onAccent: '#0a2e22' },
+  newyear: { label: 'New Year', stops: ['#0f0a26', '#251056', '#3b1877'], glow: 'rgba(245,196,81,.26)', deco: 'confetti', ink: '#ffffff', quiet: 'rgba(255,255,255,.74)', accent: '#f5c451', ok: '#7ff0c0', bad: '#ff9fb5', card: 'rgba(255,255,255,.08)', line: 'rgba(255,255,255,.16)', track: 'rgba(255,255,255,.14)', dim: 'rgba(255,255,255,.38)', up: 'rgba(127,240,192,.16)', down: 'rgba(255,159,181,.16)', bar: '#f5c451', onAccent: '#0f0a26' },
+  sunset: { label: 'Sunset', stops: ['#ffcdbd', '#ffe1bd', '#fff4e3'], deco: 'sun', ink: '#2a1a14', quiet: '#7a5a4c', accent: '#e4572e', ok: '#1f7a45', bad: '#b3261e', card: 'rgba(255,255,255,.8)', line: 'rgba(122,90,76,.18)', track: 'rgba(42,26,20,.08)', dim: 'rgba(42,26,20,.22)', up: '#eef8f2', down: '#fdecec', bar: '#e4572e', onAccent: '#ffffff' },
+};
+const shareTheme = (k) => SHARE_THEMES[k] || SHARE_THEMES.classic;
+const styleChips = (cur, act, locked) => `<div class="chips">${Object.entries(SHARE_THEMES).map(([k, t]) => `<label class="chip-radio"><input type="radio" name="theme" value="${k}" data-act="${act}" ${k === cur ? 'checked' : ''} ${locked && k !== 'classic' ? 'disabled' : ''}><span class="chip"><i class="swatch" style="background:linear-gradient(135deg,${t.stops.join(',')})"></i>${t.label}</span></label>`).join('')}</div>`;
+
+// Background, glow and decorations (the same every time for the same size).
+function paintBackground(c, W, H, t) {
+  const bg = c.createLinearGradient(0, 0, W, H);
+  t.stops.forEach((col, i) => bg.addColorStop(i / (t.stops.length - 1), col));
+  c.fillStyle = bg; c.fillRect(0, 0, W, H);
+  if (t.glow) {
+    const g = c.createRadialGradient(W * 0.85, H * 0.12, 0, W * 0.85, H * 0.12, W * 0.75);
+    g.addColorStop(0, t.glow); g.addColorStop(1, t.glow.replace(/[\d.]+\)$/, '0)'));
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+  }
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  // Somewhere along the edges, clear of the text.
+  const edge = () => { const r = rnd(); return r < 0.4 ? [rnd() * W, 10 + rnd() * 60] : r < 0.7 ? [10 + rnd() * 50, rnd() * H] : [W - 10 - rnd() * 50, rnd() * H]; };
+  c.save();
+  if (t.deco === 'snow') {
+    for (let i = 0; i < 110; i++) {
+      c.beginPath(); c.arc(rnd() * W, rnd() * H, 2 + rnd() * 5, 0, Math.PI * 2);
+      c.fillStyle = `rgba(255,255,255,${0.12 + rnd() * 0.3})`; c.fill();
+    }
+    c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineCap = 'round';
+    for (let i = 0; i < 9; i++) {
+      const [x, y] = edge(); const r = 14 + rnd() * 16;
+      c.lineWidth = 3;
+      for (let a = 0; a < 6; a++) {
+        const ang = (a * Math.PI) / 3; const ex = x + Math.cos(ang) * r; const ey = y + Math.sin(ang) * r;
+        c.beginPath(); c.moveTo(x, y); c.lineTo(ex, ey); c.stroke();
+        const bx = x + Math.cos(ang) * r * 0.6; const by = y + Math.sin(ang) * r * 0.6;
+        for (const s of [-1, 1]) { c.beginPath(); c.moveTo(bx, by); c.lineTo(bx + Math.cos(ang + s * 0.7) * r * 0.3, by + Math.sin(ang + s * 0.7) * r * 0.3); c.stroke(); }
+      }
+    }
+  } else if (t.deco === 'confetti') {
+    const cols = ['#f5c451', '#ff6fa3', '#5ee0d0', '#a78bfa', '#ffffff'];
+    for (let i = 0; i < 90; i++) {
+      const [x, y] = edge();
+      c.save(); c.translate(x, y); c.rotate(rnd() * Math.PI);
+      c.globalAlpha = 0.55 + rnd() * 0.4; c.fillStyle = cols[Math.floor(rnd() * cols.length)];
+      c.fillRect(-9, -4, 10 + rnd() * 14, 6 + rnd() * 5); c.restore();
+    }
+    c.fillStyle = '#f5c451';
+    for (let i = 0; i < 10; i++) {
+      const [x, y] = edge(); const r = 8 + rnd() * 12;
+      c.globalAlpha = 0.5 + rnd() * 0.4;
+      c.beginPath(); c.moveTo(x, y - r); c.quadraticCurveTo(x, y, x + r, y); c.quadraticCurveTo(x, y, x, y + r); c.quadraticCurveTo(x, y, x - r, y); c.quadraticCurveTo(x, y, x, y - r); c.fill();
+    }
+  } else if (t.deco === 'sun') {
+    const g = c.createRadialGradient(W * 0.86, H * 0.1, 0, W * 0.86, H * 0.1, W * 0.42);
+    g.addColorStop(0, 'rgba(255,140,90,.55)'); g.addColorStop(0.45, 'rgba(255,170,110,.22)'); g.addColorStop(1, 'rgba(255,190,130,0)');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+  }
+  c.restore();
+}
+
 const SHARE_FONT = (w, px) => `${w} ${px}px Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif`;
 const LOGO_PATH = new Path2D('M3 17l6-6 4 4 8-8M14 7h7v7');
 
@@ -738,10 +803,9 @@ async function drawShare() {
   const P = 80; const CW = W - 2 * P;
   // Stories: the apps put their own buttons over the top and bottom, so keep clear of them.
   const PT = o.size === 'story' ? 220 : P; const PB = o.size === 'story' ? 240 : P;
-  const INK = '#14171f'; const QUIET = '#5d6472'; const LINE = '#e3e6eb'; const OK = '#1f7a45'; const BAD = '#b3261e';
-  const bg = c.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, '#e6efff'); bg.addColorStop(1, '#f6f7f9');
-  c.fillStyle = bg; c.fillRect(0, 0, W, H);
+  const t = shareTheme(o.theme);
+  const INK = t.ink; const QUIET = t.quiet; const LINE = t.line; const OK = t.ok; const BAD = t.bad; const CARD = t.card;
+  paintBackground(c, W, H, t);
   c.textBaseline = 'alphabetic';
 
   // Header
@@ -750,7 +814,7 @@ async function drawShare() {
   c.fillStyle = INK; fitFont(c, monthName(o.month), 700, 84, CW);
   c.fillText(monthName(o.month), P, PT + 130);
   const top = PT + 180;
-  const bottom = o.brand ? H - PB - 112 : H - PB;
+  const bottom = H - PB - 112;
 
   // The blocks, stacked in the middle.
   const blocks = [];
@@ -760,43 +824,10 @@ async function drawShare() {
   const monthOnly = (r) => MONTHS[Number(r.key.slice(5, 7)) - 1];
   const pill = (y, x) => {
     c.font = SHARE_FONT(600, 32);
-    const t = `${pctText(incomeG.p)} vs ${monthOnly(prev)}`;
-    roundBox(c, x, y, c.measureText(t).width + 40, 50, 25, incomeG.p >= 0 ? '#eef8f2' : '#fdecec');
-    c.fillStyle = tone(incomeG.p); c.fillText(t, x + 20, y + 36);
+    const label = `${pctText(incomeG.p)} vs ${monthOnly(prev)}`;
+    roundBox(c, x, y, c.measureText(label).width + 40, 50, 25, incomeG.p >= 0 ? t.up : t.down);
+    c.fillStyle = tone(incomeG.p); c.fillText(label, x + 20, y + 36);
   };
-  // Split: total at the top, then each revenue stream (amount, or its share when amounts are hidden).
-  const splitIncome = o.split && f.streams.length > 1;
-  if (o.show.income && splitIncome) {
-    const headH = (o.hide ? 100 : 210) + (incomeG?.p != null ? 70 : 0);
-    const h = headH + f.streams.length * 64 + 36;
-    blocks.push({ h, draw: (y) => {
-      roundBox(c, P, y, CW, h, 32, '#ffffff', LINE);
-      c.fillStyle = QUIET; c.font = SHARE_FONT(500, 34);
-      c.fillText(o.hide ? 'My income by stream' : `Earned in ${monthOnly(cur)}`, P + 48, y + 74);
-      if (!o.hide) { c.fillStyle = INK; fitFont(c, money(cur.total), 700, 120, CW - 96); c.fillText(money(cur.total), P + 48, y + 190); }
-      if (incomeG?.p != null) pill(y + (o.hide ? 100 : 210), P + 48);
-      let ry = y + headH + 40;
-      for (const st of f.streams) {
-        c.beginPath(); c.arc(P + 60, ry - 11, 10, 0, Math.PI * 2); c.fillStyle = st.color; c.fill();
-        const val = o.hide ? `${Math.round((st.v / cur.total) * 100)}%` : money(st.v);
-        c.font = SHARE_FONT(700, 34); const vw = c.measureText(val).width;
-        c.textAlign = 'right'; c.fillStyle = INK; c.fillText(val, P + CW - 48, ry); c.textAlign = 'left';
-        c.fillStyle = INK; fitFont(c, st.name, 500, 34, CW - 96 - 40 - vw - 24); c.fillText(st.name, P + 84, ry);
-        ry += 64;
-      }
-    } });
-  }
-  if (o.show.income && !splitIncome && (!o.hide || incomeG?.p != null)) {
-    blocks.push({ h: 320, draw: (y) => {
-      roundBox(c, P, y, CW, 320, 32, '#ffffff', LINE);
-      c.fillStyle = QUIET; c.font = SHARE_FONT(500, 34);
-      c.fillText(o.hide ? `Income vs ${MONTHS[Number(prev.key.slice(5, 7)) - 1]}` : `Earned in ${MONTHS[Number(cur.key.slice(5, 7)) - 1]}`, P + 48, y + 74);
-      const big = o.hide ? pctText(incomeG.p) : money(cur.total);
-      c.fillStyle = o.hide ? tone(incomeG.p) : INK; fitFont(c, big, 700, 150, CW - 96);
-      c.fillText(big, P + 48, y + 222);
-      if (!o.hide && incomeG?.p != null) pill(y + 248, P + 48);
-    } });
-  }
   const splitPlatforms = o.split && S.platforms.length > 1;
   // Split: one card, a row per platform, with a column for followers and/or views.
   const cols = [['followers', 'Followers'], ['views', 'Views']].filter(([k]) => splitPlatforms && o.show[k] && f.platforms[k].length);
@@ -804,7 +835,7 @@ async function drawShare() {
     const names = S.platforms.filter((p) => cols.some(([k]) => p.id in (cur.byPlatform || {}) && cur.byPlatform[p.id]?.[k] != null));
     const h = 110 + names.length * 100 + 10;
     blocks.push({ h, draw: (y) => {
-      roundBox(c, P, y, CW, h, 32, '#ffffff', LINE);
+      roundBox(c, P, y, CW, h, 32, CARD, LINE);
       const colW = 250; const right = P + CW - 48;
       const colX = cols.map((_, i) => right - (cols.length - 1 - i) * (colW + 20));
       c.fillStyle = QUIET; c.font = SHARE_FONT(500, 30);
@@ -834,7 +865,7 @@ async function drawShare() {
       const gap = 24; const tw = (CW - gap * (tiles.length - 1)) / tiles.length;
       tiles.forEach(([k, label], i) => {
         const x = P + i * (tw + gap); const s = f.stats[k];
-        roundBox(c, x, y, tw, 220, 32, '#ffffff', LINE);
+        roundBox(c, x, y, tw, 220, 32, CARD, LINE);
         c.fillStyle = QUIET; c.font = SHARE_FONT(500, 32); c.fillText(label, x + 40, y + 66);
         c.fillStyle = INK; fitFont(c, int(s.now), 700, 88, tw - 80); c.fillText(int(s.now), x + 40, y + 152);
         if (s.g && s.g.d !== 0) {
@@ -844,15 +875,48 @@ async function drawShare() {
       });
     } });
   }
+  // Split: total at the top, then each revenue stream (amount, or its share when amounts are hidden).
+  const splitIncome = o.split && f.streams.length > 1;
+  if (o.show.income && splitIncome) {
+    const headH = (o.hide ? 100 : 210) + (incomeG?.p != null ? 70 : 0);
+    const h = headH + f.streams.length * 64 + 36;
+    blocks.push({ h, draw: (y) => {
+      roundBox(c, P, y, CW, h, 32, CARD, LINE);
+      c.fillStyle = QUIET; c.font = SHARE_FONT(500, 34);
+      c.fillText(o.hide ? 'My income by stream' : `Earned in ${monthOnly(cur)}`, P + 48, y + 74);
+      if (!o.hide) { c.fillStyle = INK; fitFont(c, money(cur.total), 700, 120, CW - 96); c.fillText(money(cur.total), P + 48, y + 190); }
+      if (incomeG?.p != null) pill(y + (o.hide ? 100 : 210), P + 48);
+      let ry = y + headH + 40;
+      for (const st of f.streams) {
+        c.beginPath(); c.arc(P + 60, ry - 11, 10, 0, Math.PI * 2); c.fillStyle = st.color; c.fill();
+        const val = o.hide ? `${Math.round((st.v / cur.total) * 100)}%` : money(st.v);
+        c.font = SHARE_FONT(700, 34); const vw = c.measureText(val).width;
+        c.textAlign = 'right'; c.fillStyle = INK; c.fillText(val, P + CW - 48, ry); c.textAlign = 'left';
+        c.fillStyle = INK; fitFont(c, st.name, 500, 34, CW - 96 - 40 - vw - 24); c.fillText(st.name, P + 84, ry);
+        ry += 64;
+      }
+    } });
+  }
+  if (o.show.income && !splitIncome && (!o.hide || incomeG?.p != null)) {
+    blocks.push({ h: 320, draw: (y) => {
+      roundBox(c, P, y, CW, 320, 32, CARD, LINE);
+      c.fillStyle = QUIET; c.font = SHARE_FONT(500, 34);
+      c.fillText(o.hide ? `Income vs ${MONTHS[Number(prev.key.slice(5, 7)) - 1]}` : `Earned in ${MONTHS[Number(cur.key.slice(5, 7)) - 1]}`, P + 48, y + 74);
+      const big = o.hide ? pctText(incomeG.p) : money(cur.total);
+      c.fillStyle = o.hide ? tone(incomeG.p) : INK; fitFont(c, big, 700, 150, CW - 96);
+      c.fillText(big, P + 48, y + 222);
+      if (!o.hide && incomeG?.p != null) pill(y + 248, P + 48);
+    } });
+  }
   if (o.show.goal && f.goal) {
     const g = f.goal;
     blocks.push({ h: 250, draw: (y) => {
-      roundBox(c, P, y, CW, 250, 32, '#ffffff', LINE);
+      roundBox(c, P, y, CW, 250, 32, CARD, LINE);
       c.fillStyle = QUIET; c.font = SHARE_FONT(500, 32); c.fillText(g.title, P + 48, y + 66);
       const name = g.yearly ? `${g.pct}% of the way there` : g.name;
       c.fillStyle = INK; fitFont(c, name, 700, 56, CW - 96); c.fillText(name, P + 48, y + 132);
-      roundBox(c, P + 48, y + 156, CW - 96, 26, 13, '#eef0f3');
-      if (g.pct > 0) roundBox(c, P + 48, y + 156, Math.max(26, ((CW - 96) * g.pct) / 100), 26, 13, '#1f8a4c');
+      roundBox(c, P + 48, y + 156, CW - 96, 26, 13, t.track);
+      if (g.pct > 0) roundBox(c, P + 48, y + 156, Math.max(26, ((CW - 96) * g.pct) / 100), 26, 13, t.bar);
       const line = g.yearly ? (o.hide ? '' : g.amounts) : `${g.pct}% there${o.hide ? '' : ` · ${g.amounts}`}`;
       c.fillStyle = QUIET; fitFont(c, line, 600, 30, CW - 96); c.fillText(line, P + 48, y + 224);
     } });
@@ -875,7 +939,7 @@ async function drawShare() {
   for (const b of blocks) { b.draw(y); y += b.h + gap; }
   c.restore();
 
-  if (o.brand) shareFooter(c, P, H - PB - 64);
+  shareFooter(c, P, H - PB - 64, t);
 
   // Notes under the options, and a file ready for sharing.
   const notes = [];
@@ -888,13 +952,13 @@ async function drawShare() {
 }
 
 // The app name and address at the bottom of a picture.
-function shareFooter(c, P, fy) {
+function shareFooter(c, P, fy, t = SHARE_THEMES.classic) {
   roundBox(c, P, fy, 64, 64, 18, '#2f6fde');
   c.save(); c.translate(P + 8, fy + 8); c.scale(2, 2);
   c.strokeStyle = '#fff'; c.lineWidth = 2.4; c.lineCap = 'round'; c.lineJoin = 'round'; c.stroke(LOGO_PATH);
   c.restore();
-  c.fillStyle = '#14171f'; c.font = SHARE_FONT(700, 32); c.fillText('Growth, Income & Goals', P + 88, fy + 28);
-  c.fillStyle = '#5d6472'; c.font = SHARE_FONT(500, 28); c.fillText(SITE, P + 88, fy + 64);
+  c.fillStyle = t.ink; c.font = SHARE_FONT(700, 32); c.fillText('Growth, Income & Goals', P + 88, fy + 28);
+  c.fillStyle = t.quiet; c.font = SHARE_FONT(500, 28); c.fillText(SITE, P + 88, fy + 64);
 }
 
 // Keeps the finished picture ready for the Download and Share buttons.
@@ -977,6 +1041,8 @@ function yearFacts(year) {
   };
 }
 
+const YEAR_PARTS = [['reach', 'Reach'], ['income', 'Income'], ['best', 'Best month'], ['streams', 'Income streams'], ['goals', 'Goals']];
+
 function viewYear(params) {
   const back = '<div><a class="btn" href="#/">← Back to dashboard</a></div>';
   if (!isPro()) {
@@ -987,7 +1053,10 @@ function viewYear(params) {
   }
   const years = loggedYears();
   if (!years.length) return main(`<div class="wrap narrow page">${back}<section class="card pad" style="align-items:flex-start"><h1>Your year in review</h1><p class="sub">Log a month first. Your year fills in from there.</p><a class="btn primary" href="#/log">Log a month</a></section></div>`);
-  const o = (S.ui.year ||= { size: 'post', hide: false, brand: true });
+  const o = (S.ui.year ||= { size: 'post', hide: false });
+  o.theme ||= 'midnight';
+  o.parts ||= Object.fromEntries(YEAR_PARTS.map(([k]) => [k, true]));
+  if (o.split == null) o.split = S.platforms.length > 1;
   const asked = Number(params?.get('y'));
   o.year = years.includes(asked) ? asked : years.includes(o.year) ? o.year : reviewYear();
   const f = yearFacts(o.year);
@@ -1024,10 +1093,12 @@ function viewYear(params) {
       <p class="sub" style="margin-top:-4px">Swipeable slides for an Instagram or TikTok carousel. Scroll sideways to see them all.</p>
       <div class="card pad" style="gap:16px">
         <div class="carousel" id="year-slides" aria-label="Your year in review slides"></div>
-        <div data-form="year" style="display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center">
-          <div class="chips">${Object.entries(SHARE_SIZES).map(([k, [, , t]]) => `<label class="chip-radio"><input type="radio" name="size" value="${k}" data-act="year-opt" ${k === o.size ? 'checked' : ''}><span class="chip">${t}</span></label>`).join('')}</div>
-          ${box('hide', 'Hide money amounts', o.hide)}
-          ${box('brand', 'Show the app name', o.brand)}
+        <div data-form="year" class="year-opts">
+          <div><p class="field">Size</p><div class="chips">${Object.entries(SHARE_SIZES).map(([k, [, , t]]) => `<label class="chip-radio"><input type="radio" name="size" value="${k}" data-act="year-opt" ${k === o.size ? 'checked' : ''}><span class="chip">${t}</span></label>`).join('')}</div></div>
+          <div><p class="field">Style</p>${styleChips(o.theme, 'year-opt', false)}</div>
+          <div><p class="field">Slides</p><div style="display:flex;flex-wrap:wrap;gap:8px 20px">${YEAR_PARTS.map(([k, label]) => box(`part:${k}`, label, o.parts[k])).join('')}</div></div>
+          ${box('split', 'Add a slide with reach per platform', o.split)}
+          ${box('hide', 'Hide money amounts (show percentages only)', o.hide)}
         </div>
         <div class="btns">
           <button class="btn primary" type="button" data-act="year-download">Download all slides</button>
@@ -1048,7 +1119,7 @@ function yearCells(x) {
   ].map(([label, v], i) => [label, v == null ? '–' : i === 1 ? `<span class="${toneOf(v)}">${signOf(v)}${int(Math.abs(v))}</span>` : int(v)]);
 }
 
-// The carousel: one picture per slide, in a darker style than the monthly card.
+// The carousel: one picture per slide (Midnight style unless another is picked).
 let yearFiles = [];
 let yearDrawing = 0;
 async function drawYearSlides() {
@@ -1061,7 +1132,8 @@ async function drawYearSlides() {
   await Promise.all(['500', '600', '700'].map((w) => document.fonts?.load(SHARE_FONT(w, 40)).catch(() => {})));
   const P = 90; const CW = W - 2 * P;
   const PT = o.size === 'story' ? 230 : 100; const PB = o.size === 'story' ? 250 : 100;
-  const WHITE = '#ffffff'; const SOFT = 'rgba(255,255,255,.72)'; const GOLD = '#f2c14e'; const UP = '#6fe3a2'; const DOWN = '#ff9b91';
+  const t = shareTheme(o.theme);
+  const WHITE = t.ink; const SOFT = t.quiet; const GOLD = t.accent; const UP = t.ok; const DOWN = t.bad;
   const tone = (n) => (n > 0 ? UP : n < 0 ? DOWN : SOFT);
   const signed = (n, txt) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${txt}`;
   const mid = (PT + H - PB) / 2;
@@ -1075,7 +1147,47 @@ async function drawYearSlides() {
     c.fillStyle = WHITE; fitFont(c, String(o.year), 700, 330, CW); c.fillText(String(o.year), P - 8, mid + 80);
     c.fillStyle = SOFT; c.font = SHARE_FONT(500, 40); c.fillText('Growth · Income · Goals', P, mid + 170);
   });
-  if (f.rows.length && (!o.hide || f.change != null)) {
+  const reach = [[f.gained, 'new followers', true], [f.views, 'views'], [f.posts, 'posts']].filter(([v]) => v != null);
+  if (o.parts.reach && reach.length) {
+    slides.push((c) => {
+      c.fillStyle = SOFT; c.font = SHARE_FONT(600, 40); c.fillText(`My reach in ${o.year}`, P, mid - reach.length * 120 + 20);
+      let y = mid - reach.length * 120 + 180;
+      for (const [v, label, isSigned] of reach) {
+        const txt = isSigned ? signed(v, shortNum(Math.abs(v))) : shortNum(v);
+        c.fillStyle = isSigned ? tone(v) : WHITE; c.font = SHARE_FONT(700, 130); c.fillText(txt, P - 4, y);
+        const tw = c.measureText(txt).width;
+        c.fillStyle = SOFT; c.font = SHARE_FONT(600, 40); c.fillText(label, P + tw + 24, y);
+        y += 240;
+      }
+    });
+  }
+  // Reach per platform: one row each, biggest first.
+  const plats = f.platforms.filter((x) => x.endF != null || x.views != null).sort((a, b) => (b.endF || 0) - (a.endF || 0)).slice(0, 5);
+  if (o.parts.reach && o.split && plats.length > 1) {
+    slides.push((c) => {
+      const rowH = plats.length > 3 ? 250 : 300; const boxH = rowH - 30;
+      let y = mid - (plats.length * rowH) / 2 + 60;
+      c.fillStyle = SOFT; c.font = SHARE_FONT(600, 40); c.fillText('Reach per platform', P, y - 50);
+      for (const x of plats) {
+        roundBox(c, P, y, CW, boxH, 32, t.card);
+        c.fillStyle = WHITE; fitFont(c, platformLabel(x.p.platform), 700, 52, CW * 0.5); c.fillText(platformLabel(x.p.platform), P + 40, y + 70);
+        const nw = c.measureText(platformLabel(x.p.platform)).width;
+        c.fillStyle = SOFT; fitFont(c, x.p.account_name, 500, 30, CW - nw - 120); c.fillText(x.p.account_name, P + 40 + nw + 20, y + 70);
+        const cols = [];
+        if (x.endF != null) cols.push([shortNum(x.endF), x.gained ? `${signed(x.gained, shortNum(Math.abs(x.gained)))} followers` : 'followers', x.gained]);
+        if (x.views != null) cols.push([shortNum(x.views), 'views']);
+        if (x.posts != null) cols.push([int(x.posts), 'posts']);
+        const cw = (CW - 80) / cols.length;
+        cols.forEach(([v, label, g], j) => {
+          const cx = P + 40 + j * cw;
+          c.fillStyle = WHITE; fitFont(c, v, 700, boxH > 250 ? 84 : 68, cw - 20); c.fillText(v, cx, y + boxH - 66);
+          c.fillStyle = g ? tone(g) : SOFT; fitFont(c, label, 600, 30, cw - 20); c.fillText(label, cx, y + boxH - 24);
+        });
+        y += rowH;
+      }
+    });
+  }
+  if (o.parts.income && f.rows.length && (!o.hide || f.change != null)) {
     slides.push((c) => {
       c.fillStyle = SOFT; c.font = SHARE_FONT(600, 40);
       c.fillText(o.hide ? `My income vs ${prevYear}` : `I earned in ${o.year}`, P, mid - 150);
@@ -1084,14 +1196,14 @@ async function drawYearSlides() {
       let y = mid + 130;
       if (!o.hide && f.change != null) {
         c.font = SHARE_FONT(700, 38);
-        const t = `${signed(f.change, `${int(Math.abs(f.change))}%`)} vs ${prevYear}`;
-        roundBox(c, P, y - 46, c.measureText(t).width + 48, 64, 32, 'rgba(255,255,255,.12)');
-        c.fillStyle = tone(f.change); c.fillText(t, P + 24, y); y += 90;
+        const pill = `${signed(f.change, `${int(Math.abs(f.change))}%`)} vs ${prevYear}`;
+        roundBox(c, P, y - 46, c.measureText(pill).width + 48, 64, 32, t.track);
+        c.fillStyle = tone(f.change); c.fillText(pill, P + 24, y); y += 90;
       }
       if (!o.hide) { c.fillStyle = SOFT; c.font = SHARE_FONT(500, 36); c.fillText(`${money(f.afterTax)} after tax`, P, y); }
     });
   }
-  if (f.best) {
+  if (o.parts.best && f.best) {
     slides.push((c) => {
       c.fillStyle = SOFT; c.font = SHARE_FONT(600, 40); c.fillText('My best month', P, mid - 330);
       c.fillStyle = GOLD; fitFont(c, bestName, 700, 170, CW); c.fillText(bestName, P - 4, mid - 170);
@@ -1103,13 +1215,13 @@ async function drawYearSlides() {
       totals.forEach((v, i) => {
         const x = P + i * (bw + gap);
         const h = v == null ? 8 : Math.max(12, (v / max) * chartH);
-        roundBox(c, x, base - h, bw, h, Math.min(12, bw / 2), v == null ? 'rgba(255,255,255,.12)' : i === Number(f.best.key.slice(5, 7)) - 1 ? GOLD : 'rgba(255,255,255,.38)');
+        roundBox(c, x, base - h, bw, h, Math.min(12, bw / 2), v == null ? t.track : i === Number(f.best.key.slice(5, 7)) - 1 ? GOLD : t.dim);
         c.fillStyle = SOFT; c.font = SHARE_FONT(600, 26); c.textAlign = 'center'; c.fillText(MONTHS[i][0], x + bw / 2, base + 44); c.textAlign = 'left';
       });
     });
   }
   const streams = f.streams.slice(0, 5);
-  if (streams.length > 1) {
+  if (o.parts.streams && streams.length > 1) {
     slides.push((c) => {
       c.fillStyle = SOFT; c.font = SHARE_FONT(600, 40); c.fillText('Where it came from', P, mid - 60 - streams.length * 70);
       let y = mid - streams.length * 70 + 40;
@@ -1119,33 +1231,19 @@ async function drawYearSlides() {
         c.font = SHARE_FONT(700, 40); const vw = c.measureText(val).width;
         c.fillStyle = WHITE; c.textAlign = 'right'; c.fillText(val, P + CW, y); c.textAlign = 'left';
         fitFont(c, st.name, 600, 40, CW - vw - 30); c.fillText(st.name, P, y);
-        roundBox(c, P, y + 22, CW, 18, 9, 'rgba(255,255,255,.14)');
+        roundBox(c, P, y + 22, CW, 18, 9, t.track);
         roundBox(c, P, y + 22, Math.max(18, CW * share), 18, 9, st.color);
         y += 140;
       }
     });
   }
-  const reach = [[f.gained, 'new followers', true], [f.views, 'views'], [f.posts, 'posts']].filter(([v]) => v != null);
-  if (reach.length) {
-    slides.push((c) => {
-      c.fillStyle = SOFT; c.font = SHARE_FONT(600, 40); c.fillText(`My reach in ${o.year}`, P, mid - reach.length * 120 + 20);
-      let y = mid - reach.length * 120 + 180;
-      for (const [v, label, isSigned] of reach) {
-        const t = isSigned ? signed(v, shortNum(Math.abs(v))) : shortNum(v);
-        c.fillStyle = isSigned ? tone(v) : WHITE; c.font = SHARE_FONT(700, 130); c.fillText(t, P - 4, y);
-        const tw = c.measureText(t).width;
-        c.fillStyle = SOFT; c.font = SHARE_FONT(600, 40); c.fillText(label, P + tw + 24, y);
-        y += 240;
-      }
-    });
-  }
-  if (f.yearly || f.achieved.length) {
+  if (o.parts.goals && (f.yearly || f.achieved.length)) {
     slides.push((c) => {
       if (f.yearly) {
         c.fillStyle = SOFT; c.font = SHARE_FONT(600, 40); c.fillText(`My ${o.year} income goal`, P, mid - 170);
-        const t = `${f.yearly.pct}%`;
-        c.fillStyle = f.yearly.pct >= 100 ? GOLD : WHITE; fitFont(c, t, 700, 220, CW); c.fillText(t, P - 6, mid + 40);
-        roundBox(c, P, mid + 90, CW, 30, 15, 'rgba(255,255,255,.14)');
+        const pct = `${f.yearly.pct}%`;
+        c.fillStyle = f.yearly.pct >= 100 ? GOLD : WHITE; fitFont(c, pct, 700, 220, CW); c.fillText(pct, P - 6, mid + 40);
+        roundBox(c, P, mid + 90, CW, 30, 15, t.track);
         roundBox(c, P, mid + 90, Math.max(30, (CW * Math.min(100, f.yearly.pct)) / 100), 30, 15, GOLD);
         c.fillStyle = SOFT; c.font = SHARE_FONT(500, 38); c.fillText(f.yearly.pct >= 100 ? 'Goal reached!' : 'of the way there', P, mid + 190);
       } else {
@@ -1154,7 +1252,7 @@ async function drawYearSlides() {
         let y = mid - list.length * 70 + 80;
         for (const g of list) {
           c.beginPath(); c.arc(P + 30, y - 22, 30, 0, Math.PI * 2); c.fillStyle = GOLD; c.fill();
-          c.strokeStyle = '#13244f'; c.lineWidth = 7; c.lineCap = 'round'; c.lineJoin = 'round';
+          c.strokeStyle = t.onAccent; c.lineWidth = 7; c.lineCap = 'round'; c.lineJoin = 'round';
           c.beginPath(); c.moveTo(P + 16, y - 22); c.lineTo(P + 26, y - 11); c.lineTo(P + 45, y - 34); c.stroke();
           c.fillStyle = WHITE; fitFont(c, g.name, 700, 64, CW - 90); c.fillText(g.name, P + 86, y);
           y += 140;
@@ -1165,21 +1263,16 @@ async function drawYearSlides() {
   slides.push((c) => {
     c.fillStyle = WHITE; fitFont(c, `On to ${o.year + 1}`, 700, 150, CW); c.fillText(`On to ${o.year + 1}`, P - 4, mid - 20);
     c.fillStyle = GOLD; c.font = SHARE_FONT(700, 150); c.fillText('→', P, mid + 150);
-    if (o.brand) { c.fillStyle = SOFT; c.font = SHARE_FONT(500, 36); c.fillText('Tracked with Growth, Income & Goals', P, mid + 260); c.fillStyle = WHITE; c.font = SHARE_FONT(600, 36); c.fillText(SITE, P, mid + 310); }
+    { c.fillStyle = SOFT; c.font = SHARE_FONT(500, 36); c.fillText('Tracked with Growth, Income & Goals', P, mid + 260); c.fillStyle = WHITE; c.font = SHARE_FONT(600, 36); c.fillText(SITE, P, mid + 310); }
   });
 
   // Draw every slide with the same background, page number and corner logo.
   const canvases = slides.map((draw, i) => {
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const c = cv.getContext('2d');
-    const bg = c.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, '#0c1633'); bg.addColorStop(0.6, '#13244f'); bg.addColorStop(1, '#1c46a0');
-    c.fillStyle = bg; c.fillRect(0, 0, W, H);
-    const glow = c.createRadialGradient(W * 0.85, H * 0.12, 0, W * 0.85, H * 0.12, W * 0.7);
-    glow.addColorStop(0, 'rgba(242,193,78,.22)'); glow.addColorStop(1, 'rgba(242,193,78,0)');
-    c.fillStyle = glow; c.fillRect(0, 0, W, H);
+    paintBackground(c, W, H, t);
     c.fillStyle = SOFT; c.font = SHARE_FONT(600, 28); c.textAlign = 'right'; c.fillText(`${i + 1} / ${slides.length}`, W - P, PT - 30); c.textAlign = 'left';
-    if (o.brand && i < slides.length - 1) { // the last slide names the app itself
+    if (i < slides.length - 1) { // the last slide names the app itself
       roundBox(c, P, H - PB + 6, 52, 52, 15, '#2f6fde');
       c.save(); c.translate(P + 6, H - PB + 12); c.scale(1.67, 1.67); c.strokeStyle = '#fff'; c.lineWidth = 2.4; c.lineCap = 'round'; c.lineJoin = 'round'; c.stroke(LOGO_PATH); c.restore();
       c.fillStyle = SOFT; c.font = SHARE_FONT(600, 26); c.fillText('Growth, Income & Goals', P + 68, H - PB + 42);
@@ -1964,7 +2057,8 @@ document.addEventListener('change', (e) => {
   if (act === 'year-pick') go(`#/year?y=${e.target.value}`);
   if (act === 'year-opt') {
     const box = document.querySelector('[data-form="year"]');
-    Object.assign(S.ui.year, { size: box.querySelector('[name="size"]:checked').value, hide: box.querySelector('[name="hide"]').checked, brand: box.querySelector('[name="brand"]').checked });
+    Object.assign(S.ui.year, { size: box.querySelector('[name="size"]:checked').value, theme: box.querySelector('[name="theme"]:checked').value, hide: box.querySelector('[name="hide"]').checked, split: box.querySelector('[name="split"]').checked });
+    for (const [k] of YEAR_PARTS) S.ui.year.parts[k] = box.querySelector(`[name="part:${k}"]`).checked;
     drawYearSlides();
   }
   if (act === 'platform-pick') { const o = document.querySelector('[data-other]'); o.hidden = e.target.value !== 'Other'; if (!o.hidden) $('pother').focus(); }

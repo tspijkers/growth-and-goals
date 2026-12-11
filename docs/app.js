@@ -402,7 +402,7 @@ function viewDashboard() {
       <h2>Over time</h2>
       <div style="display:flex;align-items:center;gap:8px"><label for="chart-kind" class="sub">Show</label>
         <select class="inp" id="chart-kind" data-act="chart-kind" style="width:auto;min-width:150px;padding:8px 12px">
-          ${[['income', 'Income'], ['followers', 'Followers'], ['views', 'Views'], ['posts', 'Posts']].map(([v, t]) => `<option value="${v}" ${v === chartKind ? 'selected' : ''}>${t}</option>`).join('')}
+          ${[['income', 'Income'], ['followers', 'Followers'], ['views', 'Views'], ['posts', 'Posts'], ['per-views', 'Income per 1,000 views'], ['per-followers', 'Income per 1,000 followers']].map(([v, t]) => `<option value="${v}" ${v === chartKind ? 'selected' : ''}>${t}</option>`).join('')}
         </select></div>
     </div>
     ${pro ? chartPro(rows.slice(0, 12).reverse(), chartKind) : chartLocked()}
@@ -498,6 +498,7 @@ function shortNum(n, isMoney) {
 
 function chartPro(rows, kind = 'income') {
   if (!rows.length) return '<div class="card"><p class="sub">Your chart appears once you log a month.</p></div>';
+  if (kind.startsWith('per-')) return chartLine(rows, kind.slice(4));
   // Each series: an id, a name and a value per month. Income stacks streams; followers, views and posts stack platforms.
   const all = kind === 'income'
     ? S.streams.map((s) => ({ id: s.id, name: s.name, get: (r) => r.byStream[s.id] || 0 }))
@@ -535,6 +536,48 @@ function chartPro(rows, kind = 'income') {
     </div>
     <p class="sub small">${what}, last ${rows.length} month${rows.length === 1 ? '' : 's'}${hidden.length ? ', selected only' : ''}. Latest: ${fmt(totals[totals.length - 1])}. Click a name above to hide or show it.</p>`
     : '<p class="sub" style="padding:40px 0;text-align:center">Everything is hidden. Click a name above to show it again.</p>'}
+  </div>`;
+}
+
+// One line: income for every 1,000 views or followers, month by month.
+// A line, not bars, because these numbers don't add up across months.
+function chartLine(rows, k) {
+  const vals = rows.map((r) => perThousand(r, k));
+  const have = vals.filter((v) => v != null);
+  const what = `Income per 1,000 ${k}`;
+  if (!have.length) return `<div class="card"><p class="sub">Log ${k} for a month to see ${what.toLowerCase()}.</p></div>`;
+  const H = 220;
+  const max = Math.max(...have);
+  const step = niceStep(max || 1);
+  const top = Math.ceil((max || 1) / step) * step;
+  const ticks = [];
+  for (let v = 0; v <= top + step / 2; v += step) ticks.push(v);
+  const sym = currencySymbol();
+  const tick = (v) => (top < 10 ? `${sym}${v.toFixed(2)}` : shortNum(v, true));
+  const n = rows.length;
+  const x = (j) => ((j + 0.5) / n) * 100; // percent across
+  const y = (v) => H - (v / top) * H; // pixels down
+  // Line pieces between logged months; a missing month leaves a gap.
+  const pieces = [];
+  let cur = [];
+  vals.forEach((v, j) => { if (v == null) { if (cur.length) pieces.push(cur); cur = []; } else cur.push([x(j), y(v)]); });
+  if (cur.length) pieces.push(cur);
+  const latest = [...vals].reverse().find((v) => v != null);
+  const scope = S.platforms.length > 1 ? ', all platforms combined' : '';
+  return `<div class="card chart" style="display:flex;flex-direction:column;gap:12px">
+    <div class="legend"><span class="legend-item" style="cursor:default"><i style="background:${COLORS[0]}"></i>${what}</span></div>
+    <div class="plot">
+      <div class="yaxis" style="height:${H}px">${ticks.map((v) => `<span style="bottom:${(v / top) * H}px">${tick(v)}</span>`).join('')}</div>
+      <div style="flex:1 1 auto;min-width:0">
+        <div class="line-plot" style="height:${H}px" role="img" aria-label="${what} for the last ${n} months">
+          ${ticks.map((v) => `<div class="gridline" style="bottom:${(v / top) * H}px"></div>`).join('')}
+          <svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true">${pieces.map((pts) => `<polyline points="${pts.map(([a, b]) => `${a},${b}`).join(' ')}" fill="none" stroke="${COLORS[0]}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`).join('')}</svg>
+          ${vals.map((v, j) => (v == null ? '' : `<span class="dot" style="left:${x(j)}%;top:${y(v)}px;background:${COLORS[0]}" title="${monthName(rows[j].key)}: ${moneyCents(v)}"></span>`)).join('')}
+        </div>
+        <div class="bar-labels" style="gap:0">${rows.map((r) => `<span>${shortMonth(r.key)}</span>`).join('')}</div>
+      </div>
+    </div>
+    <p class="sub small">${what}${scope}, last ${n} month${n === 1 ? '' : 's'}. Latest: ${moneyCents(latest)}. Hover a dot for the exact number.</p>
   </div>`;
 }
 

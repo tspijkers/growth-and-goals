@@ -5,9 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Growth, Income &amp; Goals</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Growth &amp; Goals">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261211111339">
+<link rel="stylesheet" href="styles.css?v=20261211112353">
 </head>
 <body>
 
@@ -50,6 +57,12 @@
     <div class="brand"><span class="brand-mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></span>Growth, Income &amp; Goals</div>
     <h1>Check your email</h1>
     <p class="sub">We sent a link to <strong id="sent-to"></strong>. Open it on this device to <span id="sent-what">sign in</span>.</p>
+    <form id="f-code" style="margin:0 0 20px">
+      <label class="field" for="otp">Or type the code from the email</label>
+      <div style="display:flex;gap:8px"><input class="inp" id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required placeholder="123456" style="flex:1 1 auto;letter-spacing:.2em;font-weight:600"><button class="btn primary" type="submit">Sign in</button></div>
+      <p class="sub small" style="margin:8px 0 0">Handy on the phone app, or when the email is on another device.</p>
+      <div id="m-code" class="msg" role="status"></div>
+    </form>
     <button class="btn" id="b-back" type="button">Use a different email</button>
   </section>
 </div>
@@ -81,7 +94,7 @@
 
 <div id="toast" class="toast" role="status" hidden></div>
 
-<script src="config.js?v=20261211111339"></script>
-<script type="module" src="app.js?v=20261211111339"></script>
+<script src="config.js?v=20261211112353"></script>
+<script type="module" src="app.js?v=20261211112353"></script>
 </body>
 </html>

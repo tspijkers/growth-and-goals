@@ -12,6 +12,8 @@ A tracker where creators log their monthly platform stats and income by hand and
 | `supabase/migrations/0005_payments.sql` | Pro purchases and refunds from Stripe |
 | `supabase/migrations/0006_reminders.sql` | Monthly reminder email: on/off per user, who is due, unsubscribe link |
 | `supabase/migrations/0007_free_one_stream.sql` | Free plan: 1 revenue stream (accounts that already have more keep them) |
+| `supabase/migrations/0008_deals.sql` | Brand-deal log (Pro): brand, amount, due date, paid date |
+| `docs/manifest.webmanifest`, `docs/sw.js`, `docs/icons/` | Lets people add the app to their phone's home screen; `sw.js` only shows an offline note and saves nothing |
 | `supabase/functions/reminders/index.ts` | Sends the reminder on the 1st to everyone who hasn't logged last month. Turn off "Verify JWT"; secrets `RESEND_API_KEY`, `CRON_SECRET` |
 | `supabase/reminders-schedule.sql` | Schedules the reminder for the 1st of each month, plus a one-off test email |
 | `supabase/functions/stripe-webhook/index.ts` | Turns on Pro after a paid Stripe checkout; off after a full refund |
@@ -22,7 +24,7 @@ A tracker where creators log their monthly platform stats and income by hand and
 | `supabase/functions/feedback/index.ts` | Emails feature requests from the app to you through Resend. Deploy it in Supabase (Edge Functions), name it `feedback`, turn off "Verify JWT" (it checks the login itself), and set the secrets `RESEND_API_KEY` and `FEEDBACK_TO` |
 | `scripts/bump-version.sh` | Run before each publish: tags the style and code files with a new version so browsers don't show a stale mix |
 | `docs/config.js` | Your Supabase URL and anon key go here |
-| `tests/schema.test.mjs` | 21 checks of the database rules, run in a local Postgres (`npm install`, then `npm test`) |
+| `tests/schema.test.mjs` | 22 checks of the database rules, run in a local Postgres (`npm install`, then `npm test`) |
 
 ## Setup: steps only you can do
 
@@ -31,7 +33,7 @@ These need your own accounts, so they're done by you. Each takes a few minutes.
 ### 1. Create the Supabase project
 
 1. Sign up at [supabase.com](https://supabase.com) and create a new project (free plan). Pick the region closest to most of your audience.
-2. Open **SQL Editor**, paste in all of `supabase/migrations/0001_foundation.sql` and click **Run**. Then do the same with `0002_delete_by_email.sql` `0003_goal_modes.sql`, `0004_posts.sql`, `0005_payments.sql`, `0006_reminders.sql` and `0007_free_one_stream.sql`.
+2. Open **SQL Editor**, paste in all of `supabase/migrations/0001_foundation.sql` and click **Run**. Then do the same with `0002_delete_by_email.sql` `0003_goal_modes.sql`, `0004_posts.sql`, `0005_payments.sql`, `0006_reminders.sql`, `0007_free_one_stream.sql` and `0008_deals.sql`.
 3. Open **Project Settings → API**. Copy the **Project URL** and the **anon public** key into `docs/config.js`. (The anon key is safe to publish; the security rules protect the data. Never put the `service_role` key in the page.)
 4. Open **Authentication → URL Configuration**:
    - **Site URL:** where the app lives. For testing: `http://localhost:8765/creator-tracker/docs/index.html`

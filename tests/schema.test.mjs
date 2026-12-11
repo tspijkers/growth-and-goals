@@ -13,6 +13,7 @@ const migration4 = readFileSync(new URL('../supabase/migrations/0004_posts.sql',
 const migration5 = readFileSync(new URL('../supabase/migrations/0005_payments.sql', import.meta.url), 'utf8');
 const migration6 = readFileSync(new URL('../supabase/migrations/0006_reminders.sql', import.meta.url), 'utf8');
 const migration7 = readFileSync(new URL('../supabase/migrations/0007_free_one_stream.sql', import.meta.url), 'utf8');
+const migration8 = readFileSync(new URL('../supabase/migrations/0008_deals.sql', import.meta.url), 'utf8');
 
 // Minimal stand-in for what Supabase provides.
 await db.exec(`
@@ -37,6 +38,7 @@ await db.exec(migration4);
 await db.exec(migration5);
 await db.exec(migration6);
 await db.exec(migration7);
+await db.exec(migration8);
 
 const A = '11111111-1111-1111-1111-111111111111';
 const B = '22222222-2222-2222-2222-222222222222';
@@ -259,6 +261,26 @@ await test('reminders: only set-up users who have not logged the month, once', a
   assert.equal(on, false);
 });
 
+await test('brand deals: Pro only to add, private to each user', async () => {
+  const G = '88888888-8888-8888-8888-888888888888';
+  const K = '99999999-9999-9999-9999-999999999999';
+  await db.query(`insert into auth.users (id, email) values ($1, 'g@test.dev'), ($2, 'k@test.dev')`, [G, K]);
+  await rejects(as(G, `insert into deals (brand, amount) values ('Nike', 2500)`), /free_limit:deals/);
+  await db.query(`update profiles set is_pro = true where id = any($1)`, [[G, K]]);
+  const [d] = await as(G, `insert into deals (brand, amount, due_on) values ('Nike', 2500, '2027-01-15') returning id`);
+  await as(G, `update deals set paid_on = '2027-01-10' where id = $1`, [d.id]);
+  // Another user can't see, change or add rows for G.
+  assert.equal((await as(K, 'select * from deals')).length, 0);
+  assert.equal((await as(K, `update deals set amount = 1 where id = $1 returning id`, [d.id])).length, 0);
+  await rejects(as(K, `insert into deals (user_id, brand, amount) values ($1, 'X', 1)`, [G]), /row-level security/);
+  await rejects(as(G, `insert into deals (brand, amount) values ('Bad', -5)`), /check constraint/);
+  // After losing Pro, existing deals stay visible and editable; only new ones are refused.
+  await db.query(`update profiles set is_pro = false where id = $1`, [G]);
+  assert.equal((await as(G, 'select * from deals')).length, 1);
+  await as(G, `update deals set note = 'invoice sent' where id = $1`, [d.id]);
+  await rejects(as(G, `insert into deals (brand, amount) values ('Adidas', 900)`), /free_limit:deals/);
+});
+
 await test('signed-out visitors can do nothing', async () => {
   await db.exec('begin; set local role anon;');
   await rejects(db.query('select * from profiles'), /permission denied/);
@@ -282,7 +304,7 @@ await test('delete needs a request first, then a sign-in from the emailed link',
 
 await test('deleting an account removes all of its data', async () => {
   await as(A, 'select public.delete_my_account()', [], Math.floor(Date.now() / 1000) + 5);
-  for (const t of ['profiles', 'platforms', 'streams', 'goals', 'months', 'stream_income']) {
+  for (const t of ['profiles', 'platforms', 'streams', 'goals', 'months', 'stream_income', 'deals']) {
     const n = (await db.query(`select count(*)::int as n from ${t} where ${t === 'profiles' ? 'id' : 'user_id'} = $1`, [A])).rows[0].n;
     assert.equal(n, 0, t);
   }

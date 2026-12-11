@@ -79,7 +79,7 @@ const platformIcon = (p) => { const [bg, svg] = PLATFORM_LOOK[p] || PLATFORM_LOO
 // ---------------------------------------------------------------------------
 let sb;
 const S = {
-  session: null, profile: null, platforms: [], streams: [], goals: [], months: [], stats: [], income: [],
+  session: null, profile: null, platforms: [], streams: [], goals: [], months: [], stats: [], income: [], deals: [],
   ui: { showAchieved: false, editing: null, buying: null },
 };
 
@@ -97,6 +97,9 @@ async function loadAll() {
     profile: profile.data, platforms: platforms.data, streams: streams.data, goals: goals.data,
     months: months.data, stats: stats.data, income: income.data,
   });
+  // Brand deals load on their own, so the rest of the app still works if that table isn't there yet.
+  const deals = await sb.from('deals').select('*').order('created_at');
+  S.deals = deals.error ? [] : deals.data;
 }
 
 const isPro = () => !!S.profile?.is_pro;
@@ -153,7 +156,7 @@ function route() {
   let r = name || 'dashboard';
   if (needsSetup) r = 'setup';
   else if (r === 'setup') r = 'dashboard';
-  const views = { setup: viewSetup, dashboard: viewDashboard, log: viewLog, goals: viewGoals, settings: viewSettings, feedback: viewFeedback, share: viewShare };
+  const views = { setup: viewSetup, dashboard: viewDashboard, log: viewLog, goals: viewGoals, settings: viewSettings, feedback: viewFeedback, share: viewShare, deals: viewDeals, install: viewInstall };
   (views[r] || viewDashboard)(params);
   $('v-app').querySelector('.top').hidden = r === 'setup';
   if (r !== 'setup') renderTop(r);
@@ -343,6 +346,7 @@ function viewDashboard() {
   const chartKind = S.ui.chart || 'income';
 
   main(`<div class="wrap page">
+  ${installBanner()}
   <div class="page-head">
     <div><h1>Dashboard</h1><p class="sub" style="margin-top:6px;font-size:15px">${empty ? 'No months logged yet' : `Last month logged: ${monthName(last.key)}`}</p></div>
     <div class="btns">${empty ? '' : '<a class="btn" href="#/share">Share my progress</a>'}<a class="btn primary" href="#/log?m=${nextKey}">+ Log a month</a></div>
@@ -389,6 +393,8 @@ function viewDashboard() {
       }).join('')}`;
     })()}
   </section>
+
+  ${dealsCard()}
 
   <section class="section">
     <div class="section-head"><h2>${!isYearly() && pro && open.length > 1 ? 'Your goals' : 'Your goal'}</h2><a href="#/goals" style="font-size:14px;font-weight:600">Manage goals</a></div>
@@ -916,6 +922,155 @@ async function sendShare() {
 }
 
 // ---------------------------------------------------------------------------
+// The app on your home screen
+// ---------------------------------------------------------------------------
+let installPrompt = null; // Chrome/Android/desktop: the browser's own Install dialog
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; if (location.hash.startsWith('#/install') || location.hash.startsWith('#/settings')) route(); });
+window.addEventListener('appinstalled', () => { installPrompt = null; localStorage.setItem('gig-installed', '1'); });
+const isInstalled = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isPhone = () => matchMedia('(max-width: 820px) and (pointer: coarse)').matches;
+
+function installBanner() {
+  if (isInstalled() || !isPhone() || localStorage.getItem('gig-install-hide') || localStorage.getItem('gig-installed')) return '';
+  return `<section class="card" style="display:flex;align-items:center;gap:12px;margin-top:-6px">
+    <img src="icons/icon-192.png" alt="" width="40" height="40" style="border-radius:10px;flex:none">
+    <div style="flex:1 1 auto;min-width:0"><p style="font-weight:600">Get the app</p><p class="sub small">Add it to your home screen.</p></div>
+    <a class="btn" href="#/install">How</a>
+    <button class="btn link" type="button" data-act="install-hide" aria-label="Hide this" style="padding:8px">✕</button>
+  </section>`;
+}
+
+function viewInstall() {
+  const back = '<div><a class="btn" href="#/">← Back to dashboard</a></div>';
+  const step = (n, html) => `<div style="display:flex;gap:12px;align-items:flex-start"><span class="num">${n}</span><p style="padding-top:3px;line-height:1.5">${html}</p></div>`;
+  const ios = `<section class="card pad"><h2>iPhone or iPad</h2>
+      ${step(1, 'Open this page in <strong>Safari</strong>.')}
+      ${step(2, 'Tap the <strong>Share</strong> button (the square with an arrow pointing up).')}
+      ${step(3, 'Scroll down and tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.')}
+      ${step(4, 'Open the app from your home screen and sign in. Use the <strong>code from the email</strong>: the link in the email opens Safari, not the app.')}
+    </section>`;
+  const android = `<section class="card pad"><h2>Android</h2>
+      ${step(1, 'Open this page in <strong>Chrome</strong>.')}
+      ${step(2, 'Tap the <strong>⋮</strong> menu at the top right.')}
+      ${step(3, 'Tap <strong>Install app</strong> (or <strong>Add to Home screen</strong>), then <strong>Install</strong>.')}
+    </section>`;
+  main(`<div class="wrap narrow page">${back}
+    <div><h1>Get the app</h1><p class="sub" style="margin-top:6px;font-size:15px">Put Growth, Income &amp; Goals on your home screen. It opens full screen, like any other app. Nothing to download from an app store.</p></div>
+    ${isInstalled() ? '<section class="card good"><p style="font-weight:600">You\'re using the app. All set!</p></section>' : ''}
+    ${!isInstalled() && installPrompt ? '<section class="card pad" style="align-items:flex-start"><h2>Install in one tap</h2><p class="sub">Your browser can add the app for you.</p><button class="btn primary" type="button" data-act="install-now">Install the app</button></section>' : ''}
+    ${isIOS() ? ios + android : android + ios}
+    <section class="card pad"><h2>On a computer</h2><p class="sub">In Chrome or Edge, click the install icon at the right end of the address bar. On a Mac with Safari, choose <strong>File → Add to Dock</strong>.</p></section>
+  </div>`);
+}
+
+// ---------------------------------------------------------------------------
+// Brand deals: who owes you what, and when (Pro)
+// ---------------------------------------------------------------------------
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const dayName = (d) => { const [y, m, day] = d.split('-').map(Number); return `${MONTHS[m - 1].slice(0, 3)} ${day}${y !== thisYear() ? `, ${y}` : ''}`; };
+const daysBetween = (a, b) => Math.round((Date.UTC(...b.split('-').map((n, i) => (i === 1 ? n - 1 : +n))) - Date.UTC(...a.split('-').map((n, i) => (i === 1 ? n - 1 : +n)))) / 86400000);
+
+function dealSummary() {
+  const t = today();
+  const unpaid = S.deals.filter((d) => !d.paid_on);
+  const overdue = unpaid.filter((d) => d.due_on && d.due_on < t);
+  const paidYear = S.deals.filter((d) => d.paid_on && d.paid_on.startsWith(`${thisYear()}-`));
+  return {
+    unpaid, overdue, paidYear,
+    owed: sum(unpaid.map((d) => d.amount)), late: sum(overdue.map((d) => d.amount)), paid: sum(paidYear.map((d) => d.amount)),
+  };
+}
+
+function dealsCard() {
+  if (!isPro()) {
+    return `<section class="card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
+      <div><p style="font-weight:600">Brand deals</p><p class="sub">Keep track of what brands owe you, and see unpaid invoices at a glance. A Pro feature.</p></div>
+      <a class="btn" href="#/deals">See brand deals</a></section>`;
+  }
+  const s = dealSummary();
+  const text = !S.deals.length ? 'Log a deal to keep track of who still has to pay you.'
+    : s.unpaid.length ? `<strong>${money(s.owed)}</strong> waiting to be paid from ${s.unpaid.length} deal${s.unpaid.length === 1 ? '' : 's'}${s.overdue.length ? ` · <span class="down">${s.overdue.length} overdue</span>` : ''}`
+    : 'Everything is paid. Nice!';
+  return `<section class="card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
+    <div><p style="font-weight:600">Brand deals</p><p class="sub">${text}</p></div>
+    <a class="btn" href="#/deals">${S.deals.length ? 'Open brand deals' : '+ Add a deal'}</a></section>`;
+}
+
+function dealStatus(d) {
+  const t = today();
+  if (d.paid_on) return `<span class="up">Paid ${dayName(d.paid_on)}</span>`;
+  if (!d.due_on) return '<span class="sub">Not paid yet</span>';
+  const n = daysBetween(t, d.due_on);
+  if (n < 0) return `<span class="down">Overdue by ${-n} day${n === -1 ? '' : 's'} (due ${dayName(d.due_on)})</span>`;
+  if (n === 0) return '<span style="color:#9a6b00;font-weight:600">Due today</span>';
+  return `<span class="sub">Due ${dayName(d.due_on)}${n <= 7 ? ` · in ${n} day${n === 1 ? '' : 's'}` : ''}</span>`;
+}
+
+function dealForm(d) {
+  return `<form class="card pad" data-form="deal" data-id="${d ? d.id : ''}">
+    <h2>${d ? 'Edit deal' : 'New brand deal'}</h2>
+    <div class="fields">
+      <div style="flex:2 1 220px"><label class="field" for="db">Brand</label><input class="inp" id="db" name="brand" required maxlength="80" placeholder="e.g. Nike" value="${esc(d?.brand || '')}"></div>
+      <div><label class="field" for="da">Amount (${esc(S.profile.currency)})</label><div class="money-inp"><span aria-hidden="true">${esc(currencySymbol())}</span><input class="inp" id="da" name="amount" inputmode="decimal" required placeholder="2,500" value="${d ? int(d.amount) : ''}"></div></div>
+    </div>
+    <div class="fields">
+      <div><label class="field" for="dag">Agreed on</label><input class="inp" id="dag" name="agreed" type="date" required value="${d?.agreed_on || today()}"></div>
+      <div><label class="field" for="ddu">Payment due (optional)</label><input class="inp" id="ddu" name="due" type="date" value="${d?.due_on || ''}"></div>
+      ${d ? `<div><label class="field" for="dpd">Paid on</label><input class="inp" id="dpd" name="paid" type="date" value="${d.paid_on || ''}"></div>` : ''}
+    </div>
+    <div><label class="field" for="dno">Note (optional)</label><input class="inp" id="dno" name="note" maxlength="300" placeholder="e.g. 1 video + 3 stories, invoice #102" value="${esc(d?.note || '')}"></div>
+    <div class="btns"><button class="btn primary" type="submit">Save</button><button class="btn" type="button" data-act="cancel">Cancel</button>${d ? `<button class="btn danger" type="button" data-act="delete-deal" data-id="${d.id}" style="margin-left:auto">Delete deal</button>` : ''}</div>
+  </form>`;
+}
+
+function dealRow(d) {
+  if (S.ui.editing === `deal:${d.id}`) return dealForm(d);
+  return `<div class="card" style="display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px">
+    <div style="flex:1 1 220px;min-width:0"><p style="font-weight:700">${esc(d.brand)}</p><p class="sub small">${dealStatus(d)}${d.note ? ` · ${esc(d.note)}` : ''}</p></div>
+    <p style="font-size:18px;font-weight:700">${money(d.amount)}</p>
+    <div class="btns">
+      ${d.paid_on ? '' : `<button class="btn" type="button" data-act="deal-paid" data-id="${d.id}">Mark as paid</button>`}
+      <button class="btn" type="button" data-act="edit" data-id="deal:${d.id}">Edit</button>
+    </div>
+  </div>`;
+}
+
+function viewDeals() {
+  const back = '<div><a class="btn" href="#/">← Back to dashboard</a></div>';
+  if (!isPro()) {
+    return main(`<div class="wrap narrow page">${back}
+      <div><h1>Brand deals</h1><p class="sub" style="margin-top:6px;font-size:15px">Keep track of every deal: what you agreed, when it's due and whether it's paid.</p></div>
+      <div class="card pro" style="display:flex;flex-wrap:wrap;align-items:center;gap:16px">${ICON.lock}<div style="flex:1 1 320px"><p style="font-weight:700">Brand deals are part of Pro</p><p class="sub">See what brands still owe you, spot overdue invoices and how much deals paid you this year.</p></div><a class="btn dark" href="#/settings">Get Pro · $29 once</a></div>
+      ${S.deals.length ? `<section class="section"><h2>Your deals</h2>${S.deals.map(dealRow).join('')}</section>` : ''}
+    </div>`);
+  }
+  const s = dealSummary();
+  const ed = S.ui.editing;
+  const unpaid = [...s.unpaid].sort((a, b) => (a.due_on || '9999') < (b.due_on || '9999') ? -1 : (a.due_on || '9999') > (b.due_on || '9999') ? 1 : a.agreed_on < b.agreed_on ? -1 : 1);
+  const paid = S.deals.filter((d) => d.paid_on).sort((a, b) => (a.paid_on < b.paid_on ? 1 : -1));
+  const stat = (label, value, note, cls = '') => `<div class="card ${cls}"><p class="lbl">${label}</p><p class="big">${value}</p><p class="sub">${note}</p></div>`;
+  main(`<div class="wrap narrow page" style="gap:24px">
+    ${back}
+    <div class="page-head">
+      <div><h1>Brand deals</h1><p class="sub" style="margin-top:6px;font-size:15px">What you agreed, when it's due and whether it's paid.</p></div>
+      ${ed === 'deal:new' ? '' : '<button class="btn primary" type="button" data-act="edit" data-id="deal:new">+ Add a deal</button>'}
+    </div>
+    ${ed === 'deal:new' ? dealForm() : ''}
+    ${S.deals.length ? `<div class="row-wrap">
+      ${stat('Waiting to be paid', money(s.owed), `${s.unpaid.length} deal${s.unpaid.length === 1 ? '' : 's'}`)}
+      ${stat('Overdue', `<span class="${s.late ? 'down' : ''}" style="font-weight:700">${money(s.late)}</span>`, s.overdue.length ? `${s.overdue.length} past the due date` : 'Nothing overdue')}
+      ${stat(`Paid in ${thisYear()}`, money(s.paid), `${s.paidYear.length} deal${s.paidYear.length === 1 ? '' : 's'}`, 'good')}
+    </div>` : ''}
+    <section class="section"><h2>Waiting to be paid</h2>
+      ${unpaid.length ? unpaid.map(dealRow).join('') : `<div class="card"><p class="sub">${S.deals.length ? 'Nothing waiting. Every deal is paid.' : 'No deals yet. Add one when you agree a deal with a brand.'}</p></div>`}
+    </section>
+    ${paid.length ? `<section class="section"><div class="section-head"><h2>Paid</h2><button class="btn link" type="button" data-act="toggle-paid">${S.ui.showPaid ? 'Hide' : `Show (${paid.length})`}</button></div>${S.ui.showPaid ? paid.map(dealRow).join('') : ''}</section>` : ''}
+    <p class="sub small">Deals here don't change your monthly income. When a brand pays, add it to that month's income in Log a month.</p>
+  </div>`);
+}
+
+// ---------------------------------------------------------------------------
 // Log a month
 // ---------------------------------------------------------------------------
 function viewLog(params) {
@@ -1182,6 +1337,7 @@ function viewSettings(params) {
       <div class="muted-row"><span>Email</span><strong>${esc(S.session.user.email)}</strong></div>
       <div class="muted-row"><label for="remind" style="font-size:15px">Email me on the 1st of each month to log the month before</label><input id="remind" type="checkbox" data-act="reminders" style="width:20px;height:20px" ${S.profile.reminder_opt_in !== false ? 'checked' : ''}></div>
       <div class="muted-row"><label for="opt" style="font-size:15px">Send me product updates and tips</label><input id="opt" type="checkbox" data-act="optin" style="width:20px;height:20px" ${S.profile.marketing_opt_in ? 'checked' : ''}></div>
+      ${isInstalled() ? '' : '<div class="muted-row"><span>Put the app on your home screen</span><a class="btn" href="#/install">How to install</a></div>'}
       <div class="muted-row"><span>Download all my data (CSV)</span><button class="btn" type="button" data-act="csv">Download</button></div>
       <div class="muted-row"><span>Sign out on this device</span><button class="btn" type="button" data-act="signout">Sign out</button></div>
       <div class="muted-row"><span><span style="font-weight:600;color:#b3261e">Delete my account</span><br><span class="sub">We'll email you a link to confirm. Nothing is deleted until you click it.<br>Then all your data is removed for good.</span></span><button class="btn danger" type="button" data-act="delete-request">Email me a delete link</button></div>
@@ -1401,6 +1557,16 @@ document.addEventListener('click', (e) => {
       await loadAll(); route();
     }),
     'toggle-achieved': () => { S.ui.showAchieved = !S.ui.showAchieved; route(); },
+    'toggle-paid': () => { S.ui.showPaid = !S.ui.showPaid; route(); },
+    'deal-paid': () => busy(el, async () => {
+      const { error } = await sb.from('deals').update({ paid_on: today() }).eq('id', id);
+      if (error) throw error;
+      await loadAll(); toast('Marked as paid. Remember to add it to this month\'s income.'); route();
+    }),
+    'delete-deal': () => confirm('Delete this deal?') && busy(el, async () => {
+      const { error } = await sb.from('deals').delete().eq('id', id); if (error) throw error;
+      S.ui.editing = null; await loadAll(); route();
+    }),
     edit: () => { S.ui.editing = id; S.ui.buying = null; route(); },
     cancel: () => { S.ui.editing = null; S.ui.buying = null; route(); },
     buy: () => { S.ui.buying = id; S.ui.editing = null; route(); },
@@ -1438,6 +1604,15 @@ document.addEventListener('click', (e) => {
       location.href = `${url}${url.includes('?') ? '&' : '?'}${q}`;
     },
     csv: downloadCsv,
+    'install-hide': () => { localStorage.setItem('gig-install-hide', '1'); route(); },
+    'install-now': async () => {
+      if (!installPrompt) return;
+      installPrompt.prompt();
+      const { outcome } = await installPrompt.userChoice;
+      installPrompt = null;
+      if (outcome === 'accepted') toast('Installed. Find Growth & Goals on your home screen.');
+      route();
+    },
     'share-download': downloadShare,
     'share-send': sendShare,
     signout: () => sb.auth.signOut(),
@@ -1505,6 +1680,17 @@ document.addEventListener('submit', (e) => {
       S.ui.buying = null; await loadAll(); toast('Congratulations! Goal reached.'); route();
     },
     settings: () => saveSettings(f),
+    deal: async () => {
+      const amount = num(d.get('amount'));
+      if (amount == null || amount < 0) return toast('Enter the amount as a number.', true);
+      const brand = String(d.get('brand') || '').trim();
+      if (!brand) return toast('Enter the brand name.', true);
+      const row = { brand, amount, agreed_on: d.get('agreed') || today(), due_on: d.get('due') || null, note: String(d.get('note') || '').trim() || null };
+      if (id) row.paid_on = d.get('paid') || null;
+      const r = id ? await sb.from('deals').update(row).eq('id', id) : await sb.from('deals').insert(row);
+      if (r.error) throw r.error;
+      S.ui.editing = null; await loadAll(); toast(id ? 'Deal saved.' : 'Deal added.'); route();
+    },
     feedback: async () => {
       const message = String(d.get('message') || '').trim();
       if (!message) return toast('Type your message first.', true);
@@ -1588,7 +1774,7 @@ async function start() {
 
   $('f-signin').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const btn = e.submitter; btn.disabled = true;
+    const btn = e.submitter || e.target.querySelector('[type=submit]'); btn.disabled = true;
     $('m-signin').className = 'msg'; $('m-signin').textContent = 'Sending…';
     const email = $('email').value.trim();
     const { error } = await sb.auth.signInWithOtp({
@@ -1607,6 +1793,25 @@ async function start() {
     show('v-sent');
   });
   $('b-back').addEventListener('click', () => show('v-signin'));
+
+  // The 6-digit code from the email: signs in right here (the home-screen app on
+  // iPhone can't receive the email link, which opens Safari instead).
+  $('f-code').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = e.submitter || e.target.querySelector('[type=submit]'); btn.disabled = true;
+    const token = $('otp').value.replace(/\D/g, '');
+    $('m-code').className = 'msg'; $('m-code').textContent = 'Checking…';
+    const { error } = await sb.auth.verifyOtp({ email: $('sent-to').textContent, token, type: 'email' });
+    btn.disabled = false;
+    if (error) {
+      $('m-code').className = 'msg bad';
+      $('m-code').textContent = error.status === 429 ? 'Too many tries. Please wait a minute.' : 'That code didn\'t work. Check it, or ask for a new email.';
+      return;
+    }
+    $('m-code').textContent = ''; $('otp').value = '';
+  });
+
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
 start();

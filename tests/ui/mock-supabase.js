@@ -3,7 +3,7 @@
 const uid = 'u1';
 const db = {
   profiles: [{ id: uid, email: 'you@example.com', currency: 'USD', tax_rate: 30, is_pro: false, marketing_opt_in: false, goal_mode: 'items', yearly_target: null, created_at: '2026-01-01' }],
-  platforms: [], streams: [], goals: [], months: [], platform_stats: [], stream_income: [],
+  platforms: [], streams: [], goals: [], months: [], platform_stats: [], stream_income: [], deals: [],
 };
 window.__db = db;
 let n = 0;
@@ -66,6 +66,7 @@ export function createClient() {
     auth: {
       onAuthStateChange(cb) { listener = cb; setTimeout(() => cb('SIGNED_IN', session), 0); return { data: { subscription: { unsubscribe() {} } } }; },
       signInWithOtp: async () => ({ error: null }),
+      verifyOtp: async ({ token }) => { if (token !== '123456') return { error: { status: 403 } }; setTimeout(() => listener('SIGNED_IN', session), 0); return { error: null }; },
       signOut: async () => { listener('SIGNED_OUT', null); return { error: null }; },
     },
   };

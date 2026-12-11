@@ -37,6 +37,10 @@ const addMonths = (key, n) => {
 };
 const thisMonth = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
 const sum = (xs) => xs.reduce((a, b) => a + (Number(b) || 0), 0);
+const isYearly = () => S.profile?.goal_mode === 'yearly';
+// Income before tax for one calendar year.
+const yearIncome = (rows, year) => sum(rows.filter((r) => r.key.startsWith(`${year}-`)).map((r) => r.total));
+const thisYear = () => new Date().getFullYear();
 const change = (n, unit = '') => {
   if (n == null || n === 0) return '';
   return `<span class="${n > 0 ? 'up' : 'down'}">${n > 0 ? '+' : '−'}${int(Math.abs(n))}${unit}</span>`;
@@ -228,14 +232,20 @@ function viewSetup() {
       </div>
       <p class="sub">This part of your income is kept aside and never counts toward your goal. Use 0 to turn it off.</p>
       <div style="height:1px;background:#eef0f3"></div>
-      <div data-goal class="page" style="gap:12px;padding:0">
+      <fieldset style="border:0;margin:0;padding:0"><legend class="field" style="font-size:13px;font-weight:600;margin-bottom:8px">Your goal</legend>
+        <div class="chips">${[['items', 'Save for something'], ['yearly', 'Yearly income goal'], ['none', 'No goal right now']].map(([v, t], i) => `<label class="chip-radio"><input type="radio" name="goaltype" value="${v}" data-act="goal-type" ${i === 0 ? 'checked' : ''}><span class="chip">${t}</span></label>`).join('')}</div>
+      </fieldset>
+      <div data-goal="items" class="page" style="gap:12px;padding:0">
         <div class="fields">
           <div style="flex:2 1 260px"><label class="field" for="gname">What are you saving for?</label><input class="inp" id="gname" name="goal" required placeholder="e.g. New camera"></div>
           <div><label class="field" for="gprice">Price</label><input class="inp" id="gprice" name="price" inputmode="decimal" required placeholder="5,000"></div>
         </div>
         <p class="sub">Your after-tax income fills this goal. ${isPro() ? 'You can add more goals later.' : 'Pro lets you add more goals with pictures.'}</p>
       </div>
-      <label style="display:flex;align-items:center;gap:10px;font-size:15px"><input type="checkbox" name="nogoal" data-act="no-goal" style="width:18px;height:18px">I don't have a goal right now</label>
+      <div data-goal="yearly" class="page" style="gap:12px;padding:0" hidden>
+        <div class="fields"><div><label class="field" for="ytarget">How much do you want to earn this year?</label><input class="inp" id="ytarget" name="target" inputmode="decimal" placeholder="100,000"></div></div>
+        <p class="sub">All your income before tax counts, January to December. Go over it and we'll show you by how much.</p>
+      </div>
     </section>
     <div style="display:flex;justify-content:flex-end"><button class="btn primary" type="submit">Finish setup</button></div>
   </form></div>`);
@@ -252,16 +262,18 @@ async function saveSetup(f) {
   const tax = num(d.get('tax'));
   const price = num(d.get('price'));
   if (tax == null || tax < 0 || tax > 100) return toast('Tax must be a number from 0 to 100.', true);
-  const noGoal = d.get('nogoal') === 'on';
-  if (!noGoal && (price == null || price < 0)) return toast('Enter the goal price as a number.', true);
+  const goalType = d.get('goaltype') || 'items';
+  const target = num(d.get('target'));
+  if (goalType === 'items' && (price == null || price < 0)) return toast('Enter the goal price as a number.', true);
+  if (goalType === 'yearly' && (target == null || target <= 0)) return toast('Enter your yearly goal as a number.', true);
   const platform = d.get('platform') === 'Other' ? String(d.get('other') || '').trim() : d.get('platform');
   if (!platform) return toast('Type the name of your platform.', true);
   const uid = S.session.user.id;
   const steps = [
-    () => sb.from('profiles').update({ currency: d.get('currency'), tax_rate: tax }).eq('id', uid),
+    () => sb.from('profiles').update({ currency: d.get('currency'), tax_rate: tax, goal_mode: goalType === 'yearly' ? 'yearly' : 'items', ...(goalType === 'yearly' ? { yearly_target: target } : {}) }).eq('id', uid),
     () => sb.from('platforms').insert({ platform, account_name: String(d.get('account')).trim() }),
     () => sb.from('streams').insert(streams.map((name, i) => ({ name, sort_order: i }))),
-    ...(noGoal ? [] : [() => sb.from('goals').insert({ name: String(d.get('goal')).trim(), price })]),
+    ...(goalType === 'items' ? [() => sb.from('goals').insert({ name: String(d.get('goal')).trim(), price })] : []),
   ];
   for (const s of steps) { const { error } = await s(); if (error) throw error; }
   await loadAll();
@@ -354,7 +366,7 @@ function viewDashboard() {
     ${empty ? '' : `<div class="row-wrap">
       ${stat('Total income', money(last.total), prev ? `${change(pct(last.total, prev.total), '%') || 'Same as'} ${pct(last.total, prev.total) ? 'vs' : ''} ${shortMonth(prev.key)}` : monthName(last.key))}
       ${stat(`Set aside for tax (${Number(S.profile.tax_rate)}%)`, money(last.total - last.afterTax), 'Keep this, don\'t spend it')}
-      <div class="card good"><p class="lbl" style="color:#1f5e3a">${goal ? 'After tax: goes to your goal' : 'After tax'}</p><p class="big" style="color:#14532d">${money(last.afterTax)}</p><p class="sub" style="color:#1f5e3a">${goal ? `Added to ${esc(goal.name)}` : 'Yours to keep'}</p></div>
+      <div class="card good"><p class="lbl" style="color:#1f5e3a">${goal && !isYearly() ? 'After tax: goes to your goal' : 'After tax'}</p><p class="big" style="color:#14532d">${money(last.afterTax)}</p><p class="sub" style="color:#1f5e3a">${goal && !isYearly() ? `Added to ${esc(goal.name)}` : 'Yours to keep'}</p></div>
     </div>`}
     ${(() => {
       // Trailing window: the last 3 (Free) or 12 (Pro) calendar months, ending with the latest logged month.
@@ -377,10 +389,10 @@ function viewDashboard() {
   </section>
 
   <section class="section">
-    <div class="section-head"><h2>${pro && open.length > 1 ? 'Your goals' : 'Your goal'}</h2><a href="#/goals" style="font-size:14px;font-weight:600">Manage goals</a></div>
-    ${goal ? (pro ? open : [goal]).map((g, i) => goalCard(g, false, i)).join('') : `<div class="card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px"><p class="sub">No goal right now. Saving for something? Add one any time.</p><a class="btn" href="#/goals">Add a goal</a></div>`}
+    <div class="section-head"><h2>${!isYearly() && pro && open.length > 1 ? 'Your goals' : 'Your goal'}</h2><a href="#/goals" style="font-size:14px;font-weight:600">Manage goals</a></div>
+    ${isYearly() ? yearlyCard(rows) : `${goal ? (pro ? open : [goal]).map((g, i) => goalCard(g, false, i)).join('') : `<div class="card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px"><p class="sub">No goal right now. Saving for something? Add one any time.</p><a class="btn" href="#/goals">Add a goal</a></div>`}
     ${bought.length ? `<div><button class="btn link" type="button" data-act="toggle-achieved">${S.ui.showAchieved ? 'Hide achieved goals' : `Show achieved goals (${bought.length})`}</button></div>` : ''}
-    ${S.ui.showAchieved ? bought.map(boughtCard).join('') : ''}
+    ${S.ui.showAchieved ? bought.map(boughtCard).join('') : ''}`}
   </section>
 
   <section class="section">
@@ -398,6 +410,24 @@ function viewDashboard() {
     <a class="btn" href="#/feedback">Share a feature request</a>
   </section>
   </div>`);
+}
+
+function yearlyCard(rows, year = thisYear(), compact = false) {
+  const target = Number(S.profile.yearly_target || 0);
+  const made = yearIncome(rows, year);
+  const pct = target ? Math.min(100, Math.round((made / target) * 100)) : 0;
+  const over = made - target;
+  const note = !target ? 'Set your target on the Goals page.'
+    : over >= 0 ? `Goal reached! You're <strong class="up">${money(over)}</strong> over your goal.`
+    : `${Math.round((made / target) * 100)}% there · ${money(-over)} to go`;
+  return `<div class="card ${over >= 0 && target ? 'good' : ''}" style="display:flex;flex-direction:column;gap:10px">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
+      <p style="font-size:${compact ? 17 : 20}px;font-weight:700">${year} income goal</p>
+      <p style="font-size:15px"><strong>${money(made)}</strong> <span class="sub">of ${target ? money(target) : '–'}</span></p>
+    </div>
+    <div class="bar"><div style="width:${pct}%"></div></div>
+    <p class="sub">${note} <span class="small">Income before tax, January to December.</span></p>
+  </div>`;
 }
 
 function goalCard(g, withActions = false, index = 0, count = 1) {
@@ -424,6 +454,7 @@ function boughtCard(g) {
     <span class="tick">${ICON.tick}</span>
     <div style="flex:1 1 260px"><p style="font-weight:700">${esc(g.name)}</p><p class="sub">Achieved ${dateName(g.bought_on)} for ${money(g.bought_price ?? g.price)}</p></div>
     <span style="font-weight:600;color:#1f7a45">Goal reached</span>
+    <button class="btn" type="button" data-act="unachieve" data-id="${g.id}" title="Move it back to your open goals">Undo</button>
   </div>`;
 }
 
@@ -600,16 +631,45 @@ async function saveLog(f) {
 // Goals
 // ---------------------------------------------------------------------------
 function viewGoals() {
-  const { open, bought } = goalProgress(monthRows());
+  const rows = monthRows();
+  const { open, bought } = goalProgress(rows);
   const pro = isPro();
+  const yearly = isYearly();
   const canAdd = pro || open.length < FREE.openGoals;
   const ed = S.ui.editing;
+  const toggle = `<div class="seg" role="tablist" aria-label="Type of goal">
+    <button type="button" role="tab" class="${yearly ? '' : 'on'}" aria-selected="${!yearly}" data-act="goal-mode" data-mode="items">Save for things</button>
+    <button type="button" role="tab" class="${yearly ? 'on' : ''}" aria-selected="${yearly}" data-act="goal-mode" data-mode="yearly">Yearly income goal</button>
+  </div>`;
+
+  if (yearly) {
+    const years = [...new Set(rows.map((r) => Number(r.key.slice(0, 4))))].filter((y) => y < thisYear()).sort((x, y) => y - x);
+    const target = Number(S.profile.yearly_target || 0);
+    return main(`<div class="wrap narrow page" style="gap:24px">
+    <div><a class="btn" href="#/">← Back to dashboard</a></div>
+    <div><h1>Goals</h1><p class="sub" style="margin-top:6px;font-size:15px">Set how much you want to earn each year. All your income before tax counts, January to December.</p></div>
+    ${toggle}
+    <form class="card pad" data-form="yearly">
+      <h2>Your yearly income goal</h2>
+      <div class="fields"><div><label class="field" for="yt">Goal for each year (${esc(S.profile.currency)})</label><div class="money-inp"><span aria-hidden="true">${esc(currencySymbol())}</span><input class="inp" id="yt" name="target" inputmode="decimal" required placeholder="100,000" value="${target ? int(target) : ''}"></div></div></div>
+      <div><button class="btn primary" type="submit">Save goal</button></div>
+    </form>
+    <section class="section"><h2>This year</h2>${yearlyCard(rows)}</section>
+    ${years.length ? `<section class="section"><h2>Past years</h2><div class="card" style="padding:6px 18px">${years.map((y) => {
+      const made = yearIncome(rows, y); const diff = made - target;
+      return `<div class="muted-row"><strong>${y}</strong><span>${money(made)} ${target ? `<span class="${diff >= 0 ? 'up' : 'sub'}">· ${diff >= 0 ? `${money(diff)} over` : `${money(-diff)} short`}</span>` : ''}</span></div>`;
+    }).join('')}</div></section>` : ''}
+    <p class="sub small">Your item goals are kept. Switch back any time to see them.</p>
+    </div>`);
+  }
+
   main(`<div class="wrap narrow page" style="gap:24px">
   <div><a class="btn" href="#/">← Back to dashboard</a></div>
   <div class="page-head">
     <div><h1>Goals</h1><p class="sub" style="margin-top:6px;font-size:15px">Your after-tax money fills your goals from the top down.${pro ? ' Use the arrows to change the order.' : ''}</p></div>
     ${canAdd && ed !== 'goal:new' ? '<button class="btn primary" type="button" data-act="edit" data-id="goal:new">+ Add goal</button>' : ''}
   </div>
+  ${toggle}
   ${ed === 'goal:new' ? goalForm() : ''}
   <section class="section">
     <h2>Saving for</h2>
@@ -900,6 +960,21 @@ document.addEventListener('click', (e) => {
       route();
     },
     'legend-all': () => { (S.ui.hidden ||= {})[el.dataset.kind] = []; route(); },
+    unachieve: () => busy(el, async () => {
+      const { error } = await sb.from('goals').update({ bought_on: null, bought_price: null }).eq('id', id);
+      if (error) {
+        if (String(error.message).includes('free_limit')) return toast('The free plan has 1 open goal. Achieve or delete your open goal first, or get Pro.', true);
+        throw error;
+      }
+      await loadAll(); toast('Moved back to your open goals.'); route();
+    }),
+    'goal-mode': () => busy(el, async () => {
+      const mode = el.dataset.mode;
+      if (mode === S.profile.goal_mode) return;
+      const { error } = await sb.from('profiles').update({ goal_mode: mode }).eq('id', S.session.user.id);
+      if (error) throw error;
+      await loadAll(); route();
+    }),
     'toggle-achieved': () => { S.ui.showAchieved = !S.ui.showAchieved; route(); },
     edit: () => { S.ui.editing = id; S.ui.buying = null; route(); },
     cancel: () => { S.ui.editing = null; S.ui.buying = null; route(); },
@@ -943,10 +1018,11 @@ document.addEventListener('click', (e) => {
 document.addEventListener('change', (e) => {
   const act = e.target.dataset?.act;
   if (act === 'pick-month') go(`#/log?m=${e.target.value}`);
-  if (act === 'no-goal') {
-    const box = document.querySelector('[data-goal]');
-    box.hidden = e.target.checked;
-    box.querySelectorAll('input').forEach((i) => { i.required = !e.target.checked; });
+  if (act === 'goal-type') {
+    document.querySelectorAll('[data-goal]').forEach((box) => {
+      box.hidden = box.dataset.goal !== e.target.value;
+      box.querySelectorAll('input').forEach((i) => { i.required = !box.hidden; });
+    });
   }
   if (act === 'stream-sort') { S.ui.streamSort = e.target.value; route(); }
   if (act === 'plat-sort') { S.ui.platSort = e.target.value; route(); }
@@ -996,6 +1072,13 @@ document.addEventListener('submit', (e) => {
       const { error } = await sb.functions.invoke('feedback', { body: { kind: d.get('kind') || 'idea', message } });
       if (error) return toast('Sorry, that didn\'t send. Please try again in a minute.', true);
       S.ui.feedbackSent = true; go('#/feedback');
+    },
+    yearly: async () => {
+      const target = num(d.get('target'));
+      if (target == null || target <= 0) return toast('Enter your yearly goal as a number.', true);
+      const { error } = await sb.from('profiles').update({ goal_mode: 'yearly', yearly_target: target }).eq('id', S.session.user.id);
+      if (error) throw error;
+      await loadAll(); toast('Yearly goal saved.'); route();
     },
     redeem: async () => {
       const { data, error } = await sb.rpc('redeem_pro_code', { p_code: d.get('code') });

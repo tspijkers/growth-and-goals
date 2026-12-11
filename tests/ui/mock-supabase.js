@@ -2,7 +2,7 @@
 // without a real database. Not used by the live site.
 const uid = 'u1';
 const db = {
-  profiles: [{ id: uid, email: 'you@example.com', currency: 'USD', tax_rate: 30, is_pro: false, marketing_opt_in: false, created_at: '2026-01-01' }],
+  profiles: [{ id: uid, email: 'you@example.com', currency: 'USD', tax_rate: 30, is_pro: false, marketing_opt_in: false, goal_mode: 'items', yearly_target: null, created_at: '2026-01-01' }],
   platforms: [], streams: [], goals: [], months: [], platform_stats: [], stream_income: [],
 };
 window.__db = db;

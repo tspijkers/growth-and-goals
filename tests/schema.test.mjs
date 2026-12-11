@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 const db = new PGlite();
 const migration = readFileSync(new URL('../supabase/migrations/0001_foundation.sql', import.meta.url), 'utf8');
 const migration2 = readFileSync(new URL('../supabase/migrations/0002_delete_by_email.sql', import.meta.url), 'utf8');
+const migration3 = readFileSync(new URL('../supabase/migrations/0003_goal_modes.sql', import.meta.url), 'utf8');
 
 // Minimal stand-in for what Supabase provides.
 await db.exec(`
@@ -26,6 +27,7 @@ await db.exec(`
 `);
 await db.exec(migration);
 await db.exec(migration2);
+await db.exec(migration3);
 
 const A = '11111111-1111-1111-1111-111111111111';
 const B = '22222222-2222-2222-2222-222222222222';
@@ -129,6 +131,26 @@ await test('a giveaway code turns on Pro once, then is used up', async () => {
   assert.equal(b.r, 'invalid_code');
   const red = (await db.query('select email from code_redemptions')).rows;
   assert.deepEqual(red, [{ email: 'a@test.dev' }]);
+});
+
+await test('yearly goal: users can set their goal type and target', async () => {
+  await as(B, `update profiles set goal_mode = 'yearly', yearly_target = 100000`);
+  const [b] = await as(B, 'select goal_mode, yearly_target from profiles');
+  assert.deepEqual({ ...b, yearly_target: Number(b.yearly_target) }, { goal_mode: 'yearly', yearly_target: 100000 });
+  await rejects(as(B, `update profiles set goal_mode = 'other'`), /check constraint/);
+  await as(B, `update profiles set goal_mode = 'items'`);
+});
+
+await test('free plan: undoing an achieved goal is refused while another goal is open', async () => {
+  await as(B, `insert into goals (name, price) values ('First', 100)`);
+  await as(B, `update goals set bought_on = '2026-01-01', bought_price = 100 where name = 'First'`);
+  await as(B, `insert into goals (name, price) values ('Second', 200)`);
+  await rejects(as(B, `update goals set bought_on = null, bought_price = null where name = 'First'`), /free_limit:goals/);
+  await as(B, `delete from goals where name = 'Second'`);
+  await as(B, `update goals set bought_on = null, bought_price = null where name = 'First'`);
+  const rows = await as(B, `select name, bought_on from goals`);
+  assert.deepEqual(rows, [{ name: 'First', bought_on: null }]);
+  await as(B, `delete from goals`);
 });
 
 await test('Pro lifts the limits', async () => {

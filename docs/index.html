@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261211151537">
+<link rel="stylesheet" href="styles.css?v=20261211153707">
 </head>
 <body>
 
@@ -28,7 +28,9 @@
 </div>
 
 <!-- Signed out -->
-<div id="v-signin" class="center" hidden>
+<div id="v-signin" class="center auth-page" hidden>
+  <div class="auth-wrap">
+  <div class="auth-col">
   <aside id="get-app" class="get-app" hidden aria-label="Use it as an app"></aside>
   <section class="solo">
     <div class="brand"><span class="brand-mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></span>Growth, Income &amp; Goals</div>
@@ -49,7 +51,34 @@
     </form>
     <p class="sub small" style="margin:16px 0 0;text-align:center"><a href="pricing.html">See plans and pricing</a></p>
   </section>
+  </div>
 
+  <!-- A look inside the app, with demo data -->
+  <section class="showcase" id="showcase" aria-roledescription="carousel" aria-label="A look inside the app">
+    <p class="show-kicker">A look inside</p>
+    <h2 class="show-head">Your whole creator business, on one page</h2>
+    <div class="show-frame">
+      <div class="show-bar" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div class="show-imgs" id="show-imgs">
+        <img class="show-slide on" src="demo/reach.webp" width="1200" height="800" alt="Dashboard showing followers, views and posts for Instagram, TikTok and YouTube, with growth for the month">
+        <img class="show-slide" src="demo/income.webp" width="1200" height="800" alt="Income for the month: total, the part set aside for tax, and what goes to your goal" loading="lazy">
+        <img class="show-slide" src="demo/goals.webp" width="1200" height="800" alt="Goals with pictures: a trip to Japan fully funded and a house down payment 66% there" loading="lazy">
+        <img class="show-slide" src="demo/deals.webp" width="1200" height="800" alt="Brand Deal/UGC Manager: money waiting to be paid, an overdue invoice, and deals paid this year" loading="lazy">
+        <img class="show-slide" src="demo/share.webp" width="1200" height="800" alt="A share picture of the month's numbers and a Year in Review carousel post" loading="lazy">
+      </div>
+    </div>
+    <div class="show-cap" aria-live="polite">
+      <p class="show-title" id="show-title">Your growth on every platform</p>
+      <p class="sub" id="show-text">Followers, views and posts for all your accounts, month after month.</p>
+    </div>
+    <div class="show-nav">
+      <button type="button" class="show-arrow" id="show-prev" aria-label="Previous picture">‹</button>
+      <div class="show-dots" id="show-dots"></div>
+      <button type="button" class="show-arrow" id="show-next" aria-label="Next picture">›</button>
+      <span class="show-demo">Demo data</span>
+    </div>
+  </section>
+  </div>
 </div>
 
 <!-- Link sent -->
@@ -95,7 +124,7 @@
 
 <div id="toast" class="toast" role="status" hidden></div>
 
-<script src="config.js?v=20261211151537"></script>
-<script type="module" src="app.js?v=20261211151537"></script>
+<script src="config.js?v=20261211153707"></script>
+<script type="module" src="app.js?v=20261211153707"></script>
 </body>
 </html>

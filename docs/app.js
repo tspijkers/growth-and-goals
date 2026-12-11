@@ -2509,8 +2509,51 @@ window.addEventListener('hashchange', () => { S.ui.editing = null; S.ui.buying =
 // ---------------------------------------------------------------------------
 // Start
 // ---------------------------------------------------------------------------
+// Sign-in page: a carousel of screenshots with demo data.
+const SHOWCASE = [
+  ['Your growth on every platform', 'Followers, views and posts for all your accounts, month after month.'],
+  ['Know what you really earn', 'Income by stream, with your tax money set aside before anything else.'],
+  ['Watch your goals fill up', 'Your after-tax income fills the things you\'re saving for, one by one.'],
+  ['Never lose track of a brand deal', 'See who still owes you and what\'s overdue. Paid deals go straight into your income.', true],
+  ['Share your month and your year', 'Ready-made pictures for Instagram and TikTok, plus a Year in Review carousel.', true],
+];
+function initShowcase() {
+  const box = $('showcase');
+  if (!box || box.dataset.ready) return;
+  box.dataset.ready = '1';
+  const imgs = [...box.querySelectorAll('.show-slide')];
+  const dots = $('show-dots');
+  dots.innerHTML = SHOWCASE.map((c, i) => `<button type="button" aria-label="Picture ${i + 1}: ${esc(c[0])}"></button>`).join('');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let at = 0, timer = null, paused = false;
+  const go = (i) => {
+    at = (i + imgs.length) % imgs.length;
+    imgs.forEach((im, k) => im.classList.toggle('on', k === at));
+    [...dots.children].forEach((d, k) => d.setAttribute('aria-current', String(k === at)));
+    const [title, text, pro] = SHOWCASE[at];
+    $('show-title').innerHTML = `${esc(title)}${pro ? '<span class="pill">Pro</span>' : ''}`;
+    $('show-text').textContent = text;
+  };
+  const tick = () => { clearInterval(timer); if (!still) timer = setInterval(() => { if (!paused && !document.hidden && !$('v-signin').hidden) go(at + 1); }, 5000); };
+  const user = (i) => { go(i); tick(); };
+  $('show-prev').onclick = () => user(at - 1);
+  $('show-next').onclick = () => user(at + 1);
+  dots.onclick = (e) => { const b = e.target.closest('button'); if (b) user([...dots.children].indexOf(b)); };
+  box.onmouseenter = () => { paused = true; };
+  box.onmouseleave = () => { paused = false; };
+  box.addEventListener('focusin', () => { paused = true; });
+  box.addEventListener('focusout', () => { paused = false; });
+  box.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') user(at - 1); if (e.key === 'ArrowRight') user(at + 1); });
+  let x0 = null;
+  const area = $('show-imgs');
+  area.addEventListener('pointerdown', (e) => { x0 = e.clientX; });
+  area.addEventListener('pointerup', (e) => { if (x0 == null) return; const dx = e.clientX - x0; x0 = null; if (Math.abs(dx) > 40) user(at + (dx < 0 ? 1 : -1)); });
+  go(0); tick();
+}
+
 async function start() {
   $('year').textContent = new Date().getFullYear();
+  initShowcase();
   if (!cfg.supabaseUrl || !cfg.supabaseAnonKey) return show('v-setup');
   sb = createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
   const confirmingDelete = new URLSearchParams(location.search).get('confirm') === 'delete';

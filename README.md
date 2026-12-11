@@ -106,3 +106,9 @@ order by r.redeemed_at desc;
    and `charge.refunded`.
 4. Supabase: deploy `stripe-webhook` with Verify JWT off, and set the secret
    `STRIPE_WEBHOOK_SECRET` to the webhook's signing secret.
+
+## Sign-in page screenshots
+
+The carousel on the sign-in page shows `docs/demo/*.webp`: screenshots of the
+test copy with a made-up creator (`tests/ui/index.html?demo`, after
+`sh tests/ui/build.sh`). Retake them when the app's look changes.

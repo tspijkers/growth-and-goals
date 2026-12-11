@@ -60,7 +60,8 @@ export function createClient() {
     from: (t) => new Q(t),
     storage: {
       from: () => ({
-        upload: async (path, blob) => { (window.__files ||= {})[path] = URL.createObjectURL(blob); return { data: { path }, error: null }; },
+        upload: async (path, blob) => { (window.__files ||= {})[path] = URL.createObjectURL(blob); (window.__blobs ||= {})[path] = blob; return { data: { path }, error: null }; },
+        download: async (path) => (window.__blobs?.[path] ? { data: window.__blobs[path], error: null } : { data: null, error: { message: 'not found' } }),
         createSignedUrls: async (paths) => ({ data: paths.map((p) => ({ path: p, signedUrl: window.__files?.[p] || null })), error: null }),
         remove: async (paths) => { for (const p of paths) delete window.__files?.[p]; (window.__removed ||= []).push(...paths); return { data: null, error: null }; },
         list: async () => ({ data: Object.keys(window.__files || {}).map((p) => ({ name: p.split('/').pop() })), error: null }),

@@ -115,6 +115,26 @@ async function loadPictures() {
   const r = await sb.storage.from(PICS).createSignedUrls(need, 60 * 60 * 12);
   if (!r.error) for (const x of r.data || []) if (x.signedUrl) S.pics[x.path] = x.signedUrl;
 }
+// The goal photo as something a share picture can draw (downloaded, so the canvas can still be saved).
+const picCache = new Map();
+function goalBitmap(path) {
+  if (!path) return Promise.resolve(null);
+  if (!picCache.has(path)) {
+    picCache.set(path, sb.storage.from(PICS).download(path)
+      .then(({ data, error }) => (error || !data ? null : createImageBitmap(data)))
+      .catch(() => null));
+  }
+  return picCache.get(path);
+}
+// Fill a rounded box with the photo, cropped to fit.
+function drawPhoto(c, bmp, x, y, w, h, r) {
+  c.save(); c.beginPath();
+  if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h);
+  c.clip();
+  const sc = Math.max(w / bmp.width, h / bmp.height);
+  c.drawImage(bmp, x + (w - bmp.width * sc) / 2, y + (h - bmp.height * sc) / 2, bmp.width * sc, bmp.height * sc);
+  c.restore();
+}
 const goalPic = (g) => (g?.image_path && S.pics?.[g.image_path] ? `<img src="${esc(S.pics[g.image_path])}" alt="${esc(g.name)}">` : '');
 
 // Phone photos are big: shrink to at most 1200px and save as JPEG.
@@ -737,7 +757,7 @@ function shareFacts(key) {
     if (target) facts.goal = { title: `${year} income goal`, name: `${money(made)} of ${money(target)}`, pct: Math.min(100, Math.round((made / target) * 100)), amounts: `${money(made)} of ${money(target)}`, yearly: true };
   } else {
     const g = goalProgress(upTo).open[0];
-    if (g) facts.goal = { title: 'Saving for', name: g.name, pct: g.pct, amounts: `${money(g.saved)} of ${money(g.price)}` };
+    if (g) facts.goal = { title: 'Saving for', name: g.name, pct: g.pct, amounts: `${money(g.saved)} of ${money(g.price)}`, image: g.image_path };
   }
   return facts;
 }
@@ -942,17 +962,21 @@ async function drawShare() {
       if (!o.hide && incomeG?.p != null) pill(y + 248, P + 48);
     } });
   }
+  const photo = o.show.goal && f.goal?.image ? await goalBitmap(f.goal.image) : null;
   if (o.show.goal && f.goal) {
     const g = f.goal;
     blocks.push({ h: 250, draw: (y) => {
       roundBox(c, P, y, CW, 250, 32, CARD, LINE);
-      c.fillStyle = QUIET; c.font = SHARE_FONT(500, 32); c.fillText(g.title, P + 48, y + 66);
+      // With a photo: the photo on the left, the text beside it.
+      const x = photo ? P + 32 + 186 + 32 : P + 48; const w = P + CW - 48 - x;
+      if (photo) drawPhoto(c, photo, P + 32, y + 32, 186, 186, 24);
+      c.fillStyle = QUIET; c.font = SHARE_FONT(500, 32); c.fillText(g.title, x, y + 66);
       const name = g.yearly ? `${g.pct}% of the way there` : g.name;
-      c.fillStyle = INK; fitFont(c, name, 700, 56, CW - 96); c.fillText(name, P + 48, y + 132);
-      roundBox(c, P + 48, y + 156, CW - 96, 26, 13, t.track);
-      if (g.pct > 0) roundBox(c, P + 48, y + 156, Math.max(26, ((CW - 96) * g.pct) / 100), 26, 13, t.bar);
+      c.fillStyle = INK; fitFont(c, name, 700, 56, w); c.fillText(name, x, y + 132);
+      roundBox(c, x, y + 156, w, 26, 13, t.track);
+      if (g.pct > 0) roundBox(c, x, y + 156, Math.max(26, (w * g.pct) / 100), 26, 13, t.bar);
       const line = g.yearly ? (o.hide ? '' : g.amounts) : `${g.pct}% there${o.hide ? '' : ` · ${g.amounts}`}`;
-      c.fillStyle = QUIET; fitFont(c, line, 600, 30, CW - 96); c.fillText(line, P + 48, y + 224);
+      c.fillStyle = QUIET; fitFont(c, line, 600, 30, w); c.fillText(line, x, y + 224);
     } });
   }
   if (!blocks.length) {
@@ -1173,6 +1197,7 @@ async function drawYearSlides() {
   const mid = (PT + H - PB) / 2;
   const prevYear = o.year - 1;
   const bestName = f.best ? MONTHS[Number(f.best.key.slice(5, 7)) - 1] : '';
+  const goalPhotos = await Promise.all(f.achieved.slice(0, 4).map((g) => goalBitmap(g.image_path)));
 
   // Each slide: a function that draws its content.
   const slides = [];
@@ -1280,17 +1305,52 @@ async function drawYearSlides() {
         roundBox(c, P, mid + 90, CW, 30, 15, t.track);
         roundBox(c, P, mid + 90, Math.max(30, (CW * Math.min(100, f.yearly.pct)) / 100), 30, 15, GOLD);
         c.fillStyle = SOFT; c.font = SHARE_FONT(500, 38); c.fillText(f.yearly.pct >= 100 ? 'Goal reached!' : 'of the way there', P, mid + 190);
+      } else if (f.achieved.length === 1 && goalPhotos[0]) {
+        // One goal with a photo: show it big.
+        const g = f.achieved[0]; const ph = Math.min(CW * 0.75, H - PT - PB - 380);
+        const top = mid - (ph + 220) / 2;
+        c.fillStyle = SOFT; c.font = SHARE_FONT(600, 40); c.fillText('Goal reached', P, top);
+        drawPhoto(c, goalPhotos[0], P, top + 40, CW, ph, 36);
+        const ny = top + 40 + ph + 110;
+        c.beginPath(); c.arc(P + 30, ny - 22, 30, 0, Math.PI * 2); c.fillStyle = GOLD; c.fill();
+        c.strokeStyle = t.onAccent; c.lineWidth = 7; c.lineCap = 'round'; c.lineJoin = 'round';
+        c.beginPath(); c.moveTo(P + 16, ny - 22); c.lineTo(P + 26, ny - 11); c.lineTo(P + 45, ny - 34); c.stroke();
+        c.fillStyle = WHITE; fitFont(c, g.name, 700, 72, CW - 90); c.fillText(g.name, P + 86, ny);
+      } else if (goalPhotos.some(Boolean)) {
+        // Several goals, some with photos: a grid of tiles, two across.
+        const list = f.achieved.slice(0, 4);
+        const gap = 30; const tw = (CW - gap) / 2; const ph = tw * 0.8; const rowH = ph + 100;
+        const rows = Math.ceil(list.length / 2);
+        const top = mid - (rows * rowH + 70) / 2;
+        c.fillStyle = SOFT; c.font = SHARE_FONT(600, 40); c.fillText(`${f.achieved.length} goals reached`, P, top);
+        list.forEach((g, i) => {
+          const x = P + (i % 2) * (tw + gap); const y = top + 50 + Math.floor(i / 2) * rowH;
+          if (goalPhotos[i]) drawPhoto(c, goalPhotos[i], x, y, tw, ph, 28);
+          else {
+            roundBox(c, x, y, tw, ph, 28, t.track);
+            c.beginPath(); c.arc(x + tw / 2, y + ph / 2, 46, 0, Math.PI * 2); c.fillStyle = GOLD; c.fill();
+            c.strokeStyle = t.onAccent; c.lineWidth = 10; c.lineCap = 'round'; c.lineJoin = 'round';
+            c.beginPath(); c.moveTo(x + tw / 2 - 22, y + ph / 2); c.lineTo(x + tw / 2 - 6, y + ph / 2 + 17); c.lineTo(x + tw / 2 + 24, y + ph / 2 - 18); c.stroke();
+          }
+          c.fillStyle = WHITE; fitFont(c, g.name, 700, 44, tw); c.fillText(g.name, x, y + ph + 60);
+        });
       } else {
         const list = f.achieved.slice(0, 4);
         c.fillStyle = SOFT; c.font = SHARE_FONT(600, 40); c.fillText(f.achieved.length === 1 ? 'Goal reached' : `${f.achieved.length} goals reached`, P, mid - list.length * 70 - 40);
         let y = mid - list.length * 70 + 80;
-        for (const g of list) {
-          c.beginPath(); c.arc(P + 30, y - 22, 30, 0, Math.PI * 2); c.fillStyle = GOLD; c.fill();
-          c.strokeStyle = t.onAccent; c.lineWidth = 7; c.lineCap = 'round'; c.lineJoin = 'round';
-          c.beginPath(); c.moveTo(P + 16, y - 22); c.lineTo(P + 26, y - 11); c.lineTo(P + 45, y - 34); c.stroke();
-          c.fillStyle = WHITE; fitFont(c, g.name, 700, 64, CW - 90); c.fillText(g.name, P + 86, y);
-          y += 140;
-        }
+        list.forEach((g, i) => {
+          const ph = goalPhotos[i];
+          if (ph) {
+            drawPhoto(c, ph, P, y - 78, 110, 110, 22);
+          } else {
+            c.beginPath(); c.arc(P + 30, y - 22, 30, 0, Math.PI * 2); c.fillStyle = GOLD; c.fill();
+            c.strokeStyle = t.onAccent; c.lineWidth = 7; c.lineCap = 'round'; c.lineJoin = 'round';
+            c.beginPath(); c.moveTo(P + 16, y - 22); c.lineTo(P + 26, y - 11); c.lineTo(P + 45, y - 34); c.stroke();
+          }
+          const tx = P + 86;
+          c.fillStyle = WHITE; fitFont(c, g.name, 700, 64, P + CW - tx); c.fillText(g.name, tx, y);
+          y += 150;
+        });
       }
     });
   }

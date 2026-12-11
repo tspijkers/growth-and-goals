@@ -3,8 +3,8 @@
 // Secrets to set in Supabase (Edge Functions > Secrets):
 //   RESEND_API_KEY  your Resend API key
 //   FEEDBACK_TO     the address that should receive the messages
-//   FEEDBACK_FROM   optional; defaults to Resend's test sender, which can only
-//                   send to the email address of your own Resend account
+//   FEEDBACK_FROM   optional; defaults to track@mail.tommyspijkers.com
+//                   (mail.tommyspijkers.com is the domain verified in Resend)
 const ALLOWED = ['https://track.tommyspijkers.com', 'http://localhost:8765'];
 const KINDS: Record<string, string> = { idea: 'Feature request', problem: 'Something isn\'t working', question: 'Question' };
 
@@ -44,7 +44,7 @@ Deno.serve(async (req) => {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      from: Deno.env.get('FEEDBACK_FROM') || 'Growth, Income & Goals <onboarding@resend.dev>',
+      from: Deno.env.get('FEEDBACK_FROM') || 'Growth, Income & Goals <track@mail.tommyspijkers.com>',
       to: [to],
       reply_to: user.email,
       subject: `${label} from ${user.email}`,

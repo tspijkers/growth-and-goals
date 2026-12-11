@@ -11,7 +11,7 @@ const show = (id) => VIEWS.forEach((v) => { $(v).hidden = v !== id; });
 const FREE = { platforms: 1, streams: 3, openGoals: 1, months: 3 };
 const PLATFORMS = ['YouTube', 'TikTok', 'Instagram', 'Facebook', 'Snapchat', 'X', 'Other'];
 const platformLabel = (p) => (p === 'X' ? 'X (Twitter)' : p);
-const STREAM_IDEAS = ['Brand deals', 'Affiliate', 'Digital products', 'Ad revenue', 'Coaching', 'Memberships', 'Ad consulting', 'In-person events'];
+const STREAM_IDEAS = ['Brand deals', 'Affiliate', 'Digital products', 'Ad revenue', 'Coaching', 'Memberships', 'Consulting', 'In-person events'];
 const COLORS = ['#2f6fde', '#e8833a', '#8fb3ef', '#1f8a4c', '#b04fb5', '#c9a227', '#5d6472', '#d1495b'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 

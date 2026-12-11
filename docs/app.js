@@ -322,9 +322,9 @@ function platformCells(a, b) {
   const gv = growth(a?.views, b?.views);
   const gp = growth(a?.posts, b?.posts);
   return [
-    ['Followers', a?.followers != null ? int(a.followers) : '–'], ['Growth', growNum(gf)], ['Growth %', growPct(gf)],
-    ['Views', a?.views != null ? int(a.views) : '–'], ['Growth', growNum(gv)], ['Growth %', growPct(gv)],
-    ['Posts', a?.posts != null ? int(a.posts) : '–'], ['Growth', growNum(gp)], ['Growth %', growPct(gp)],
+    ['Followers', a?.followers != null ? int(a.followers) : '–'], ['Growth', growNum(gf)], ['Change %', growPct(gf)],
+    ['Views', a?.views != null ? int(a.views) : '–'], ['Growth', growNum(gv)], ['Change %', growPct(gv)],
+    ['Posts', a?.posts != null ? int(a.posts) : '–'], ['Growth', growNum(gp)], ['Change %', growPct(gp)],
   ];
 }
 
@@ -368,7 +368,8 @@ function viewDashboard() {
       ${stat('Total income', money(last.total), prev ? `${change(pct(last.total, prev.total), '%') || 'Same as'} ${pct(last.total, prev.total) ? 'vs' : ''} ${shortMonth(prev.key)}` : monthName(last.key))}
       ${stat(`Set aside for tax (${Number(S.profile.tax_rate)}%)`, money(last.total - last.afterTax), 'Keep this, don\'t spend it')}
       <div class="card good"><p class="lbl" style="color:#1f5e3a">${goal && !isYearly() ? 'After tax: goes to your goal' : 'After tax'}</p><p class="big" style="color:#14532d">${money(last.afterTax)}</p><p class="sub" style="color:#1f5e3a">${goal && !isYearly() ? `Added to ${esc(goal.name)}` : 'Yours to keep'}</p></div>
-    </div>`}
+    </div>
+    ${perThousandRow(last, prev)}`}
     ${(() => {
       // Trailing window: the last 3 (Free) or 12 (Pro) calendar months, ending with the latest logged month.
       const trail = `Trailing ${windowN} months`;
@@ -411,6 +412,27 @@ function viewDashboard() {
     <a class="btn" href="#/feedback">Share a feature request</a>
   </section>
   </div>`);
+}
+
+// Income for every 1,000 views or followers (all platforms together).
+const perThousand = (r, k) => { const n = platformTotal(r, k); return r && n ? (r.total / n) * 1000 : null; };
+const moneyCents = (n) => new Intl.NumberFormat('en-US', { style: 'currency', currency: S.profile?.currency || 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n || 0);
+
+function perThousandRow(last, prev) {
+  const scope = S.platforms.length > 1 ? 'All platforms combined' : '';
+  const card = (k, label) => {
+    const now = perThousand(last, k);
+    const before = perThousand(prev, k);
+    const p = now != null && before ? Math.round(((now - before) / before) * 100) : null;
+    const note = now == null ? `Log ${k} for ${monthName(last.key)} to see this`
+      : p != null ? `${change(p, '%') || 'Same as'} ${p ? 'vs' : ''} ${shortMonth(prev.key)}` : (scope || `Income ÷ ${k} × 1,000`);
+    return `<div class="card"><p class="lbl">${label}</p><p class="big">${now != null ? moneyCents(now) : '–'}</p><p class="sub">${note}</p></div>`;
+  };
+  if (!isPro()) {
+    return `<div class="card pro" style="display:flex;flex-wrap:wrap;align-items:center;gap:16px">${ICON.lock}<div style="flex:1 1 320px"><p style="font-weight:700">What do 1,000 views earn you?</p><p class="sub">Pro shows your earnings per 1,000 views and per 1,000 followers, every month.</p></div><a class="btn dark" href="#/settings">Get Pro · $29 once</a></div>`;
+  }
+  return `<div class="section-head" style="margin-top:6px"><p class="lbl">Earnings per 1,000${scope ? ` · ${scope.toLowerCase()}` : ''}</p></div>
+    <div class="row-wrap">${card('views', 'Per 1,000 views')}${card('followers', 'Per 1,000 followers')}</div>`;
 }
 
 function yearlyCard(rows, year = thisYear(), compact = false) {

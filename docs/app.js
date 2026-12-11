@@ -1028,6 +1028,7 @@ async function start() {
     setTimeout(async () => {
       const was = S.session?.user?.id;
       S.session = session;
+      if (session) localStorage.setItem('gig-has-account', '1');
       if (!session) { S.profile = null; if ($('v-message').hidden) show('v-signin'); return; }
       if (confirmingDelete) return showDeleteConfirm();
       if (was === session.user.id && S.profile) return;
@@ -1040,6 +1041,27 @@ async function start() {
     }, 0);
   });
 
+  // Create account and Sign in are the same email link; only the wording differs.
+  const AUTH = {
+    signup: { title: 'Create your free account', sub: 'Enter your email and we\'ll send you a link to get started. No password needed.', btn: 'Create my free account', agree: 'By creating an account', sw: 'Already have an account? <a href="#" data-mode="signin">Sign in</a>', sent: 'finish creating your account' },
+    signin: { title: 'Welcome back', sub: 'Enter your email and we\'ll send you a login link. No password needed.', btn: 'Email me a login link', agree: 'By signing in', sw: 'New here? <a href="#" data-mode="signup">Create a free account</a>', sent: 'sign in' },
+  };
+  let mode;
+  const setMode = (m) => {
+    mode = m;
+    const t = AUTH[m];
+    $('auth-title').textContent = t.title; $('auth-sub').textContent = t.sub; $('auth-btn').textContent = t.btn;
+    $('auth-agree').textContent = t.agree; $('auth-switch').innerHTML = t.sw;
+    $('optin-row').hidden = m !== 'signup';
+    for (const k of ['signup', 'signin']) { $(`tab-${k}`).setAttribute('aria-selected', String(k === m)); $(`tab-${k}`).classList.toggle('on', k === m); }
+    $('m-signin').textContent = '';
+  };
+  setMode(localStorage.getItem('gig-has-account') ? 'signin' : 'signup');
+  $('v-signin').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-mode]');
+    if (b) { e.preventDefault(); setMode(b.dataset.mode); $('email').focus(); }
+  });
+
   $('f-signin').addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = e.submitter; btn.disabled = true;
@@ -1047,7 +1069,7 @@ async function start() {
     const email = $('email').value.trim();
     const { error } = await sb.auth.signInWithOtp({
       email,
-      options: { emailRedirectTo: location.origin + location.pathname, data: { marketing_opt_in: $('optin').checked } },
+      options: { emailRedirectTo: location.origin + location.pathname, data: { marketing_opt_in: mode === 'signup' && $('optin').checked } },
     });
     btn.disabled = false;
     if (error) {
@@ -1057,6 +1079,7 @@ async function start() {
     }
     $('m-signin').textContent = '';
     $('sent-to').textContent = email;
+    $('sent-what').textContent = AUTH[mode].sent;
     show('v-sent');
   });
   $('b-back').addEventListener('click', () => show('v-signin'));

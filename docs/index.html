@@ -24,15 +24,20 @@
 <div id="v-signin" class="center" hidden>
   <section class="solo">
     <div class="brand"><span class="brand-mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></span>Growth, Income &amp; Goals</div>
-    <h1>Sign in</h1>
-    <p class="sub">Enter your email and we'll send you a login link. No password needed.</p>
+    <div class="auth-tabs" role="tablist" aria-label="Create an account or sign in">
+      <button type="button" role="tab" id="tab-signup" data-mode="signup">Create account</button>
+      <button type="button" role="tab" id="tab-signin" data-mode="signin">Sign in</button>
+    </div>
+    <h1 id="auth-title">Create your free account</h1>
+    <p class="sub" id="auth-sub">Enter your email and we'll send you a link to get started. No password needed.</p>
     <form id="f-signin">
       <label class="field" for="email">Email</label>
       <input class="inp" id="email" type="email" autocomplete="email" required placeholder="you@example.com">
-      <label class="check" style="margin: 14px 0 20px"><input id="optin" type="checkbox"> Send me product updates and tips (optional)</label>
-      <button class="btn primary" style="width: 100%" type="submit">Email me a login link</button>
-      <p class="sub small" style="margin-top:12px;text-align:center">By signing in you agree to the <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy Policy</a>.</p>
+      <label class="check" id="optin-row" style="margin: 14px 0 0"><input id="optin" type="checkbox"> Send me product updates and tips (optional)</label>
+      <button class="btn primary" id="auth-btn" style="width: 100%; margin-top: 20px" type="submit">Create my free account</button>
       <div id="m-signin" class="msg" role="status"></div>
+      <p class="sub small" style="margin-top:12px;text-align:center"><span id="auth-agree">By creating an account</span> you agree to the <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy Policy</a>.</p>
+      <p class="sub" style="margin:14px 0 0;text-align:center" id="auth-switch"></p>
     </form>
   </section>
 </div>
@@ -42,7 +47,7 @@
   <section class="solo">
     <div class="brand"><span class="brand-mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></span>Growth, Income &amp; Goals</div>
     <h1>Check your email</h1>
-    <p class="sub">We sent a login link to <strong id="sent-to"></strong>. Open it on this device to sign in.</p>
+    <p class="sub">We sent a link to <strong id="sent-to"></strong>. Open it on this device to <span id="sent-what">sign in</span>.</p>
     <button class="btn" id="b-back" type="button">Use a different email</button>
   </section>
 </div>

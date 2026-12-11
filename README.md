@@ -11,6 +11,7 @@ A tracker where creators log their monthly platform stats and income by hand and
 | `docs/app.js`, `docs/styles.css` | The app: setup, dashboard, log a month, goals, settings |
 | `supabase/migrations/0005_payments.sql` | Pro purchases and refunds from Stripe |
 | `supabase/migrations/0006_reminders.sql` | Monthly reminder email: on/off per user, who is due, unsubscribe link |
+| `supabase/migrations/0007_free_one_stream.sql` | Free plan: 1 revenue stream (accounts that already have more keep them) |
 | `supabase/functions/reminders/index.ts` | Sends the reminder on the 1st to everyone who hasn't logged last month. Turn off "Verify JWT"; secrets `RESEND_API_KEY`, `CRON_SECRET` |
 | `supabase/reminders-schedule.sql` | Schedules the reminder for the 1st of each month, plus a one-off test email |
 | `supabase/functions/stripe-webhook/index.ts` | Turns on Pro after a paid Stripe checkout; off after a full refund |
@@ -30,7 +31,7 @@ These need your own accounts, so they're done by you. Each takes a few minutes.
 ### 1. Create the Supabase project
 
 1. Sign up at [supabase.com](https://supabase.com) and create a new project (free plan). Pick the region closest to most of your audience.
-2. Open **SQL Editor**, paste in all of `supabase/migrations/0001_foundation.sql` and click **Run**. Then do the same with `0002_delete_by_email.sql` `0003_goal_modes.sql`, `0004_posts.sql` and `0005_payments.sql`.
+2. Open **SQL Editor**, paste in all of `supabase/migrations/0001_foundation.sql` and click **Run**. Then do the same with `0002_delete_by_email.sql` `0003_goal_modes.sql`, `0004_posts.sql`, `0005_payments.sql`, `0006_reminders.sql` and `0007_free_one_stream.sql`.
 3. Open **Project Settings → API**. Copy the **Project URL** and the **anon public** key into `docs/config.js`. (The anon key is safe to publish; the security rules protect the data. Never put the `service_role` key in the page.)
 4. Open **Authentication → URL Configuration**:
    - **Site URL:** where the app lives. For testing: `http://localhost:8765/creator-tracker/docs/index.html`
@@ -78,7 +79,7 @@ order by r.redeemed_at desc;
 
 - Each user can read and change only their own rows.
 - Only the server can turn on Pro (a payment or a valid code). The browser can't.
-- Free plan: 1 platform, 3 revenue streams, 1 open goal without a picture. Bought goals don't count toward the limit.
+- Free plan: 1 platform, 1 revenue stream, 1 open goal without a picture. Bought goals don't count toward the limit.
 - Pro codes: 5 wrong tries per hour per account. Codes avoid look-alike characters (no 0/O, 1/I/L).
 - Deleting an account removes all of its data. The record of which email redeemed a code is kept.
 - Showing only the last 3 months on Free is done in the app; older months stay stored.

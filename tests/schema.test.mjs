@@ -12,6 +12,7 @@ const migration3 = readFileSync(new URL('../supabase/migrations/0003_goal_modes.
 const migration4 = readFileSync(new URL('../supabase/migrations/0004_posts.sql', import.meta.url), 'utf8');
 const migration5 = readFileSync(new URL('../supabase/migrations/0005_payments.sql', import.meta.url), 'utf8');
 const migration6 = readFileSync(new URL('../supabase/migrations/0006_reminders.sql', import.meta.url), 'utf8');
+const migration7 = readFileSync(new URL('../supabase/migrations/0007_free_one_stream.sql', import.meta.url), 'utf8');
 
 // Minimal stand-in for what Supabase provides.
 await db.exec(`
@@ -35,6 +36,7 @@ await db.exec(migration3);
 await db.exec(migration4);
 await db.exec(migration5);
 await db.exec(migration6);
+await db.exec(migration7);
 
 const A = '11111111-1111-1111-1111-111111111111';
 const B = '22222222-2222-2222-2222-222222222222';
@@ -91,9 +93,11 @@ await test('free plan: 1 platform', async () => {
   await rejects(as(A, `insert into platforms (platform, account_name) values ('TikTok', '@a')`), /free_limit:platforms/);
 });
 
-await test('free plan: 3 revenue streams', async () => {
-  await as(A, `insert into streams (name) values ('Brand deals'), ('Affiliate'), ('Products')`);
-  await rejects(as(A, `insert into streams (name) values ('Views')`), /free_limit:streams/);
+await test('free plan: 1 revenue stream', async () => {
+  await as(A, `insert into streams (name) values ('Brand deals')`);
+  await rejects(as(A, `insert into streams (name) values ('Affiliate')`), /free_limit:streams/);
+  // Renaming the one stream is fine.
+  await as(A, `update streams set name = 'Brand deals and UGC' where name = 'Brand deals'`);
 });
 
 await test('free plan: 1 open goal, no picture; a bought goal frees the slot', async () => {

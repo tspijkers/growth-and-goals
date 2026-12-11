@@ -8,7 +8,7 @@ const VIEWS = ['v-setup', 'v-signin', 'v-sent', 'v-message', 'v-app'];
 const show = (id) => VIEWS.forEach((v) => { $(v).hidden = v !== id; });
 
 // Free plan limits (the database enforces the same ones).
-const FREE = { platforms: 1, streams: 3, openGoals: 1, months: 3 };
+const FREE = { platforms: 1, streams: 1, openGoals: 1, months: 3 };
 const PLATFORMS = ['YouTube', 'TikTok', 'Instagram', 'Facebook', 'Snapchat', 'X', 'Other'];
 const platformLabel = (p) => (p === 'X' ? 'X (Twitter)' : p);
 const STREAM_IDEAS = ['Brand deals', 'Affiliate', 'Digital products', 'Ad revenue', 'Coaching', 'Memberships', 'Consulting', 'In-person events'];
@@ -219,10 +219,10 @@ function viewSetup() {
     </section>
     <section class="card pad">
       <div style="display:flex;align-items:center;gap:12px"><span class="num">2</span><h2>Where your money comes from</h2></div>
-      <p class="sub">Name up to 3 revenue streams. Tap a suggestion or type your own.</p>
+      <p class="sub">${isPro() ? 'Name up to 3 revenue streams. Tap a suggestion or type your own.' : 'Name your main revenue stream. Tap a suggestion or type your own.'}</p>
       <div class="chips">${STREAM_IDEAS.map((s) => `<button class="chip" type="button" data-act="suggest" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div>
-      ${[1, 2, 3].map((i) => `<div><label class="field" for="s${i}">Stream ${i}</label><input class="inp" id="s${i}" name="stream${i}" ${i === 1 ? 'required' : ''}></div>`).join('')}
-      <p class="sub">${isPro() ? 'Add more streams any time in Settings.' : 'Need more than 3? Pro has unlimited streams.'}</p>
+      ${[1, 2, 3].slice(0, isPro() ? 3 : FREE.streams).map((i) => `<div><label class="field" for="s${i}">${isPro() ? `Stream ${i}` : 'Revenue stream'}</label><input class="inp" id="s${i}" name="stream${i}" ${i === 1 ? 'required' : ''}></div>`).join('')}
+      <p class="sub">${isPro() ? 'Add more streams any time in Settings.' : 'Earn from more than one place? Pro has unlimited revenue streams.'}</p>
     </section>
     <section class="card pad">
       <div style="display:flex;align-items:center;gap:12px"><span class="num">3</span><h2>Taxes and your first goal</h2></div>
@@ -608,9 +608,9 @@ const SHARE_PARTS = [['income', 'Income'], ['followers', 'Followers'], ['views',
 const platformTotal = (r, k) => (r && S.platforms.some((p) => r.byPlatform[p.id]?.[k] != null) ? S.platforms.reduce((n, p) => n + Number(r.byPlatform[p.id]?.[k] || 0), 0) : null);
 
 function shareOptions(rows) {
-  const o = (S.ui.share ||= { size: 'post', show: { income: true, followers: true, views: true, goal: true }, hide: false, brand: true });
+  const o = (S.ui.share ||= { size: 'post', show: { income: true, followers: true, views: true, goal: true }, hide: false, brand: true, split: false });
   if (!rows.some((r) => r.key === o.month)) o.month = rows[0]?.key;
-  if (!isPro()) o.brand = true;
+  if (!isPro()) { o.brand = true; o.split = false; }
   return o;
 }
 
@@ -636,6 +636,8 @@ function viewShare() {
           <div class="chips">${Object.entries(SHARE_SIZES).map(([k, [, , t]]) => `<label class="chip-radio"><input type="radio" name="size" value="${k}" data-act="share-opt" ${k === o.size ? 'checked' : ''}><span class="chip">${t}</span></label>`).join('')}</div></fieldset>
         <fieldset style="border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:8px"><legend class="field" style="font-size:13px;font-weight:600;margin-bottom:8px">Show</legend>
           ${SHARE_PARTS.map(([k, t]) => box(`show:${k}`, t, o.show[k])).join('')}</fieldset>
+        ${box('split', 'Split by platform and revenue stream', o.split, pro ? '' : 'disabled')}
+        ${pro ? '' : '<p class="sub small" style="margin-top:-6px">Pro can show each platform and revenue stream on its own.</p>'}
         <div style="height:1px;background:#eef0f3"></div>
         ${box('hide', 'Hide money amounts (show percentages only)', o.hide)}
         ${box('brand', 'Show the app name', o.brand, pro ? '' : 'disabled')}
@@ -661,6 +663,7 @@ function readShareOptions() {
   for (const [k] of SHARE_PARTS) o.show[k] = q(`[name="show:${k}"]`).checked;
   o.hide = q('[name="hide"]').checked;
   o.brand = isPro() ? q('[name="brand"]').checked : true;
+  o.split = isPro() && q('[name="split"]').checked;
 }
 
 // Everything the picture needs for one month.
@@ -669,11 +672,21 @@ function shareFacts(key) {
   const i = rows.findIndex((r) => r.key === key);
   const cur = rows[i];
   const prev = rows[i + 1];
-  const facts = { cur, prev, stats: {} };
+  const facts = { cur, prev, stats: {}, platforms: {} };
   for (const k of ['followers', 'views']) {
     const now = platformTotal(cur, k);
     if (now != null) facts.stats[k] = { now, g: growth(now, platformTotal(prev, k)) };
+    // Each platform on its own (for the split picture).
+    facts.platforms[k] = S.platforms
+      .map((p) => ({ name: platformLabel(p.platform), account: p.account_name, now: cur.byPlatform[p.id]?.[k], before: prev?.byPlatform[p.id]?.[k] }))
+      .filter((x) => x.now != null)
+      .map((x) => ({ ...x, now: Number(x.now), g: growth(x.now, x.before) }))
+      .sort((a, b) => b.now - a.now);
   }
+  facts.streams = S.streams
+    .map((st, i) => ({ name: st.name, v: cur.byStream[st.id] || 0, color: COLORS[i % COLORS.length] }))
+    .filter((x) => x.v > 0)
+    .sort((a, b) => b.v - a.v);
   const upTo = rows.slice(i);
   if (isYearly()) {
     const year = Number(key.slice(0, 4));
@@ -737,7 +750,36 @@ async function drawShare() {
   const tone = (n) => (n > 0 ? OK : n < 0 ? BAD : QUIET);
   const cur = f.cur; const prev = f.prev;
   const incomeG = prev ? growth(cur.total, prev.total) : null;
-  if (o.show.income && (!o.hide || incomeG?.p != null)) {
+  const monthOnly = (r) => MONTHS[Number(r.key.slice(5, 7)) - 1];
+  const pill = (y, x) => {
+    c.font = SHARE_FONT(600, 32);
+    const t = `${pctText(incomeG.p)} vs ${monthOnly(prev)}`;
+    roundBox(c, x, y, c.measureText(t).width + 40, 50, 25, incomeG.p >= 0 ? '#eef8f2' : '#fdecec');
+    c.fillStyle = tone(incomeG.p); c.fillText(t, x + 20, y + 36);
+  };
+  // Split: total at the top, then each revenue stream (amount, or its share when amounts are hidden).
+  const splitIncome = o.split && f.streams.length > 1;
+  if (o.show.income && splitIncome) {
+    const headH = (o.hide ? 100 : 210) + (incomeG?.p != null ? 70 : 0);
+    const h = headH + f.streams.length * 64 + 36;
+    blocks.push({ h, draw: (y) => {
+      roundBox(c, P, y, CW, h, 32, '#ffffff', LINE);
+      c.fillStyle = QUIET; c.font = SHARE_FONT(500, 34);
+      c.fillText(o.hide ? 'My income by stream' : `Earned in ${monthOnly(cur)}`, P + 48, y + 74);
+      if (!o.hide) { c.fillStyle = INK; fitFont(c, money(cur.total), 700, 120, CW - 96); c.fillText(money(cur.total), P + 48, y + 190); }
+      if (incomeG?.p != null) pill(y + (o.hide ? 100 : 210), P + 48);
+      let ry = y + headH + 40;
+      for (const st of f.streams) {
+        c.beginPath(); c.arc(P + 60, ry - 11, 10, 0, Math.PI * 2); c.fillStyle = st.color; c.fill();
+        const val = o.hide ? `${Math.round((st.v / cur.total) * 100)}%` : money(st.v);
+        c.font = SHARE_FONT(700, 34); const vw = c.measureText(val).width;
+        c.textAlign = 'right'; c.fillStyle = INK; c.fillText(val, P + CW - 48, ry); c.textAlign = 'left';
+        c.fillStyle = INK; fitFont(c, st.name, 500, 34, CW - 96 - 40 - vw - 24); c.fillText(st.name, P + 84, ry);
+        ry += 64;
+      }
+    } });
+  }
+  if (o.show.income && !splitIncome && (!o.hide || incomeG?.p != null)) {
     blocks.push({ h: 320, draw: (y) => {
       roundBox(c, P, y, CW, 320, 32, '#ffffff', LINE);
       c.fillStyle = QUIET; c.font = SHARE_FONT(500, 34);
@@ -745,16 +787,41 @@ async function drawShare() {
       const big = o.hide ? pctText(incomeG.p) : money(cur.total);
       c.fillStyle = o.hide ? tone(incomeG.p) : INK; fitFont(c, big, 700, 150, CW - 96);
       c.fillText(big, P + 48, y + 222);
-      if (!o.hide && incomeG?.p != null) {
-        c.font = SHARE_FONT(600, 32);
-        const t = `${pctText(incomeG.p)} vs ${MONTHS[Number(prev.key.slice(5, 7)) - 1]}`;
-        const w = c.measureText(t).width + 40;
-        roundBox(c, P + 48, y + 248, w, 50, 25, incomeG.p >= 0 ? '#eef8f2' : '#fdecec');
-        c.fillStyle = tone(incomeG.p); c.fillText(t, P + 68, y + 284);
+      if (!o.hide && incomeG?.p != null) pill(y + 248, P + 48);
+    } });
+  }
+  const splitPlatforms = o.split && S.platforms.length > 1;
+  // Split: one card, a row per platform, with a column for followers and/or views.
+  const cols = [['followers', 'Followers'], ['views', 'Views']].filter(([k]) => splitPlatforms && o.show[k] && f.platforms[k].length);
+  if (cols.length) {
+    const names = S.platforms.filter((p) => cols.some(([k]) => p.id in (cur.byPlatform || {}) && cur.byPlatform[p.id]?.[k] != null));
+    const h = 110 + names.length * 100 + 10;
+    blocks.push({ h, draw: (y) => {
+      roundBox(c, P, y, CW, h, 32, '#ffffff', LINE);
+      const colW = 250; const right = P + CW - 48;
+      const colX = cols.map((_, i) => right - (cols.length - 1 - i) * (colW + 20));
+      c.fillStyle = QUIET; c.font = SHARE_FONT(500, 30);
+      c.fillText('Platform', P + 48, y + 66);
+      c.textAlign = 'right'; cols.forEach(([, label], i) => c.fillText(label, colX[i], y + 66)); c.textAlign = 'left';
+      let ry = y + 110;
+      for (const p of names) {
+        const nameRoom = colX[0] - colW - (P + 48) - 16;
+        c.fillStyle = INK; fitFont(c, platformLabel(p.platform), 700, 36, nameRoom); c.fillText(platformLabel(p.platform), P + 48, ry + 40);
+        c.fillStyle = QUIET; fitFont(c, p.account_name, 500, 26, nameRoom); c.fillText(p.account_name, P + 48, ry + 76);
+        c.textAlign = 'right';
+        cols.forEach(([k], i) => {
+          const now = cur.byPlatform[p.id]?.[k];
+          if (now == null) { c.fillStyle = QUIET; c.font = SHARE_FONT(700, 38); c.fillText('–', colX[i], ry + 40); return; }
+          const g = growth(now, prev?.byPlatform[p.id]?.[k]);
+          c.fillStyle = INK; fitFont(c, int(now), 700, 38, colW); c.fillText(int(now), colX[i], ry + 40);
+          if (g && g.d !== 0) { c.fillStyle = tone(g.d); fitFont(c, g.p != null ? `${signOf(g.d)}${int(Math.abs(g.d))} (${pctText(g.p)})` : `${signOf(g.d)}${int(Math.abs(g.d))}`, 600, 24, colW); c.fillText(g.p != null ? `${signOf(g.d)}${int(Math.abs(g.d))} (${pctText(g.p)})` : `${signOf(g.d)}${int(Math.abs(g.d))}`, colX[i], ry + 76); }
+        });
+        c.textAlign = 'left';
+        ry += 100;
       }
     } });
   }
-  const tiles = [['followers', 'Followers'], ['views', 'Views']].filter(([k]) => o.show[k] && f.stats[k]);
+  const tiles = [['followers', 'Followers'], ['views', 'Views']].filter(([k]) => o.show[k] && f.stats[k] && !cols.some(([ck]) => ck === k));
   if (tiles.length) {
     blocks.push({ h: 220, draw: (y) => {
       const gap = 24; const tw = (CW - gap * (tiles.length - 1)) / tiles.length;
@@ -789,9 +856,17 @@ async function drawShare() {
   }
   const room = bottom - top;
   const used = sum(blocks.map((b) => b.h));
-  const gap = blocks.length > 1 ? Math.min(48, Math.max(16, (room - used - 80) / (blocks.length - 1))) : 0;
-  let y = top + Math.max(0, (room - used - gap * (blocks.length - 1)) / 2);
+  const gap = blocks.length > 1 ? Math.min(48, Math.max(24, (room - used - 80) / (blocks.length - 1))) : 0;
+  const total = used + gap * (blocks.length - 1);
+  // Too tall (many platforms or streams)? Shrink the whole stack to fit.
+  const sc = Math.min(1, room / (total || 1));
+  c.save();
+  c.translate(W / 2, top + Math.max(0, (room - total * sc) / 2));
+  c.scale(sc, sc);
+  c.translate(-W / 2, 0);
+  let y = 0;
   for (const b of blocks) { b.draw(y); y += b.h + gap; }
+  c.restore();
 
   // Footer: the app name and address.
   if (o.brand) {
@@ -806,8 +881,9 @@ async function drawShare() {
 
   // Notes under the options, and a file ready for sharing.
   const notes = [];
-  if (o.show.income && o.hide && incomeG?.p == null) notes.push('Income growth needs the month before to be logged.');
-  if ((o.show.followers || o.show.views) && !tiles.length) notes.push('No followers or views logged for this month.');
+  if (o.split && S.platforms.length < 2 && f.streams.length < 2) notes.push('Splitting shows up once you track more than one platform or revenue stream.');
+  if (o.show.income && !splitIncome && o.hide && incomeG?.p == null) notes.push('Income growth needs the month before to be logged.');
+  if ((o.show.followers || o.show.views) && !tiles.length && !cols.length) notes.push('No followers or views logged for this month.');
   if (o.show.goal && !f.goal) notes.push(isYearly() ? 'Set a yearly goal to show it.' : 'No open goal to show.');
   const note = $('share-note'); if (note) note.textContent = notes.join(' ');
   shareBlob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
@@ -1296,8 +1372,11 @@ document.addEventListener('click', (e) => {
   const id = el.dataset.id;
   const actions = {
     suggest: () => {
-      const empty = ['s1', 's2', 's3'].map($).find((i) => !i.value.trim());
-      if (empty) empty.value = el.dataset.v; else toast('All 3 streams are filled. Change one by typing over it.');
+      const boxes = ['s1', 's2', 's3'].map($).filter(Boolean);
+      const empty = boxes.find((i) => !i.value.trim());
+      if (empty) empty.value = el.dataset.v;
+      else if (boxes.length === 1) boxes[0].value = el.dataset.v;
+      else toast(`All ${boxes.length} streams are filled. Change one by typing over it.`);
     },
     'legend-toggle': () => {
       const list = ((S.ui.hidden ||= {})[el.dataset.kind] ||= []);

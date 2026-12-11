@@ -206,3 +206,20 @@ textarea.inp { line-height: 1.5; }
 .pcard .lbl { font-size: 11px; }
 .pcard .pname p:first-child { font-size: 14px; }
 .pcard .pname .sub { font-size: 12px; }
+
+/* Public section under the sign-in card */
+.center.signin { place-items: start center; align-content: start; gap: 28px; padding-top: 48px; }
+.about { width: min(720px, 100%); display: flex; flex-direction: column; gap: 14px; padding-bottom: 24px; }
+.about h2 { font-size: 20px; text-align: center; }
+.about > .sub { text-align: center; }
+.plans { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 600px) { .plans { grid-template-columns: 1fr; } }
+.plan { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+.plan.pro { border-color: #efdfae; background: #fffbef; }
+.plan-name { font-weight: 700; font-size: 15px; }
+.plan-price { font-size: 22px; font-weight: 700; margin: 2px 0 8px; }
+.plan-price span { font-size: 13px; font-weight: 500; color: var(--quiet); }
+.plan ul, .facts { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; font-size: 14px; line-height: 1.45; color: var(--quiet); }
+.facts { padding-left: 18px; }
+.facts strong { color: var(--ink); }
+.about > .small { text-align: center; }

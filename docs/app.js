@@ -1987,7 +1987,7 @@ function viewSettings(params) {
       <button class="btn dark" type="button" data-act="upgrade">Upgrade to Pro</button>
     </div>
     <ul style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:15px;line-height:1.4">
-      <li>Unlimited platforms and accounts</li><li>Unlimited revenue streams</li><li>Unlimited goals</li><li>All your history, not just the last 3 months</li><li>Charts</li>
+      <li>Unlimited platforms and accounts</li><li>Unlimited revenue streams</li><li>Unlimited goals, with photos</li><li>All your history, not just the last 3 months</li><li>Charts</li><li>Brand Deal/UGC Manager: see who still owes you, with paid deals added to your income</li><li>Share pictures your way: pick what's shown, 4 extra styles, reach per platform</li><li>Year in Review: a carousel post of your year</li>
     </ul>
     <div style="height:1px;background:#efdfae"></div>
     <form data-form="redeem">

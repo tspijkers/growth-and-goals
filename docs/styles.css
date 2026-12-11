@@ -227,3 +227,18 @@ textarea.inp { line-height: 1.5; }
 .line-plot { position: relative; border-bottom: 1px solid var(--line); }
 .line-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .line-plot .dot { position: absolute; width: 10px; height: 10px; border-radius: 999px; border: 2px solid #fff; transform: translate(-50%, -50%); box-shadow: 0 0 0 1px rgba(0,0,0,.08); }
+
+/* "Use it like an app" banner above the sign-in card */
+#v-signin { gap: 14px; align-content: center; }
+.get-app { width: min(420px, 100%); display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 14px; border-radius: 18px; color: #fff;
+  background: radial-gradient(120% 140% at 0% 0%, #4d86ec 0%, #2f6fde 45%, #1c46a0 100%);
+  box-shadow: 0 1px 0 rgba(255,255,255,.25) inset, 0 14px 30px -16px rgba(28,70,160,.7); }
+.get-app img { width: 44px; height: 44px; border-radius: 12px; flex: none; box-shadow: 0 0 0 2px rgba(255,255,255,.35); }
+.get-app-text { flex: 1 1 auto; min-width: 0; }
+.get-app-title { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+.get-app-how { font-size: 13px; line-height: 1.45; color: rgba(255,255,255,.88); margin-top: 2px; }
+.get-app-how strong { color: #fff; }
+.get-app-btn { font: inherit; font-size: 13px; font-weight: 700; color: #1c46a0; background: #fff; border: 0; border-radius: 999px; padding: 8px 14px; cursor: pointer; flex: none; }
+.get-app-btn:hover { background: #eef4ff; }
+.get-app-x { font: inherit; font-size: 14px; color: rgba(255,255,255,.75); background: none; border: 0; border-radius: 8px; width: 28px; height: 28px; cursor: pointer; flex: none; align-self: flex-start; }
+.get-app-x:hover { background: rgba(255,255,255,.15); color: #fff; }

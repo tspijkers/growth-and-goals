@@ -925,11 +925,32 @@ async function sendShare() {
 // The app on your home screen
 // ---------------------------------------------------------------------------
 let installPrompt = null; // Chrome/Android/desktop: the browser's own Install dialog
-window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; if (location.hash.startsWith('#/install') || location.hash.startsWith('#/settings')) route(); });
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; renderGetApp(); if (location.hash.startsWith('#/install') || location.hash.startsWith('#/settings')) route(); });
 window.addEventListener('appinstalled', () => { installPrompt = null; localStorage.setItem('gig-installed', '1'); });
 const isInstalled = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isIOS = () => !/Android/i.test(navigator.userAgent) && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 const isPhone = () => matchMedia('(max-width: 820px) and (pointer: coarse)').matches;
+
+// Banner above the sign-in card: how to keep the app on this device.
+const SHARE_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/></svg>';
+function renderGetApp() {
+  const box = $('get-app');
+  if (!box) return;
+  if (isInstalled() || localStorage.getItem('gig-getapp-hide')) { box.hidden = true; return; }
+  const android = /Android/i.test(navigator.userAgent);
+  const how = installPrompt ? 'Add it to this device in one tap. No app store needed.'
+    : isIOS() ? `In Safari, tap Share ${SHARE_ICON} then <strong>Add to Home Screen</strong>.`
+    : android ? 'In Chrome, tap the <strong>⋮</strong> menu, then <strong>Install app</strong>.'
+    : 'In Chrome or Edge, click the install icon in the address bar. On a Mac in Safari: <strong>File → Add to Dock</strong>.';
+  box.innerHTML = `<img src="icons/icon-192.png" alt="" width="44" height="44">
+    <div class="get-app-text"><p class="get-app-title">Use it like an app</p><p class="get-app-how">${how}</p></div>
+    ${installPrompt ? '<button type="button" class="get-app-btn" id="get-app-install">Install</button>' : ''}
+    <button type="button" class="get-app-x" id="get-app-x" aria-label="Hide this tip">✕</button>`;
+  box.hidden = false;
+  $('get-app-x').onclick = () => { localStorage.setItem('gig-getapp-hide', '1'); box.hidden = true; };
+  const btn = $('get-app-install');
+  if (btn) btn.onclick = async () => { installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; renderGetApp(); };
+}
 
 function installBanner() {
   if (isInstalled() || !isPhone() || localStorage.getItem('gig-install-hide') || localStorage.getItem('gig-installed')) return '';
@@ -1793,6 +1814,7 @@ async function start() {
     show('v-sent');
   });
   $('b-back').addEventListener('click', () => show('v-signin'));
+  renderGetApp();
 
   // The 6-digit code from the email: signs in right here (the home-screen app on
   // iPhone can't receive the email link, which opens Safari instead).

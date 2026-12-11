@@ -2296,7 +2296,10 @@ document.addEventListener('click', (e) => {
     'year-download': downloadYear,
     'year-send': sendYear,
     'share-send': sendShare,
-    signout: () => sb.auth.signOut(),
+    signout: () => { // forget the page you were on, so the next sign-in starts on the dashboard
+      history.replaceState(null, '', location.pathname + location.search);
+      return sb.auth.signOut();
+    },
     'delete-request': () => busy(el, requestDelete),
     'delete-confirm': () => confirmDelete(el),
   };
@@ -2465,7 +2468,12 @@ async function start() {
       const was = S.session?.user?.id;
       S.session = session;
       if (session) localStorage.setItem('gig-has-account', '1');
-      if (!session) { S.profile = null; if ($('v-message').hidden) show('v-signin'); return; }
+      if (!session) {
+        S.profile = null; S.ui = { showAchieved: false, editing: null, buying: null };
+        if (location.hash.startsWith('#/')) history.replaceState(null, '', location.pathname + location.search);
+        if ($('v-message').hidden) show('v-signin');
+        return;
+      }
       if (confirmingDelete) return showDeleteConfirm();
       if (was === session.user.id && S.profile) return;
       $('main').innerHTML = '<p class="loading">Loading…</p>';

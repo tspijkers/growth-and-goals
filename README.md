@@ -1,4 +1,4 @@
-# Growth and Goals
+# Growth, Income & Goals
 
 A tracker where creators log their monthly platform stats and income by hand and fund their goals with after-tax money. Free to use, with a one-time $29 Pro upgrade or a Pro code.
 
@@ -11,6 +11,7 @@ A tracker where creators log their monthly platform stats and income by hand and
 | `docs/app.js`, `docs/styles.css` | The app: setup, dashboard, log a month, goals, settings |
 | `supabase/migrations/0002_delete_by_email.sql` | Account deletion only after an emailed link is clicked |
 | `tests/ui/` | Click through the app with a stand-in database: run `tests/ui/build.sh`, then open `tests/ui/index.html` through a local server |
+| `supabase/functions/feedback/index.ts` | Emails feature requests from the app to you through Resend. Deploy it in Supabase (Edge Functions), name it `feedback`, turn off "Verify JWT" (it checks the login itself), and set the secrets `RESEND_API_KEY` and `FEEDBACK_TO` |
 | `docs/config.js` | Your Supabase URL and anon key go here |
 | `tests/schema.test.mjs` | 14 checks of the database rules, run in a local Postgres (`npm install`, then `npm test`) |
 
@@ -45,7 +46,7 @@ Needs your domain, so do this once the product name is chosen.
 2. Create an **API key** (sending access).
 3. In Supabase, **Authentication → Emails → SMTP Settings**, turn on custom SMTP:
    - Host `smtp.resend.com`, port `465`, username `resend`, password = the API key
-   - Sender email e.g. `login@yourdomain.com`, sender name `Growth and Goals`
+   - Sender email e.g. `login@yourdomain.com`, sender name `Growth, Income & Goals`
 4. Optional: in **Authentication → Emails → Templates**, edit the "Magic Link" email text.
 
 ## Making Pro codes

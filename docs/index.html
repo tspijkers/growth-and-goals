@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Growth and Goals</title>
+<title>Growth, Income &amp; Goals</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
@@ -13,7 +14,7 @@
 <!-- Not configured yet -->
 <div id="v-setup" class="center" hidden>
   <section class="solo">
-    <div class="brand"><span class="brand-mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></span>Growth and Goals</div>
+    <div class="brand"><span class="brand-mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></span>Growth, Income &amp; Goals</div>
     <h1>Almost there</h1>
     <p class="sub">Add your Supabase project URL and key to <code>docs/config.js</code>, then reload this page.</p>
   </section>
@@ -22,7 +23,7 @@
 <!-- Signed out -->
 <div id="v-signin" class="center" hidden>
   <section class="solo">
-    <div class="brand"><span class="brand-mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></span>Growth and Goals</div>
+    <div class="brand"><span class="brand-mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></span>Growth, Income &amp; Goals</div>
     <h1>Sign in</h1>
     <p class="sub">Enter your email and we'll send you a login link. No password needed.</p>
     <form id="f-signin">
@@ -30,6 +31,7 @@
       <input class="inp" id="email" type="email" autocomplete="email" required placeholder="you@example.com">
       <label class="check" style="margin: 14px 0 20px"><input id="optin" type="checkbox"> Send me product updates and tips (optional)</label>
       <button class="btn primary" style="width: 100%" type="submit">Email me a login link</button>
+      <p class="sub small" style="margin-top:12px;text-align:center">By signing in you agree to the <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy Policy</a>.</p>
       <div id="m-signin" class="msg" role="status"></div>
     </form>
   </section>
@@ -38,7 +40,7 @@
 <!-- Link sent -->
 <div id="v-sent" class="center" hidden>
   <section class="solo">
-    <div class="brand"><span class="brand-mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></span>Growth and Goals</div>
+    <div class="brand"><span class="brand-mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></span>Growth, Income &amp; Goals</div>
     <h1>Check your email</h1>
     <p class="sub">We sent a login link to <strong id="sent-to"></strong>. Open it on this device to sign in.</p>
     <button class="btn" id="b-back" type="button">Use a different email</button>
@@ -55,6 +57,19 @@
   <header class="top"><div class="wrap top-in" id="top"></div></header>
   <main id="main"></main>
 </div>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <span>© <span id="year">2026</span> Tommy Spijkers</span>
+    <nav aria-label="Legal and contact">
+      <a href="privacy.html">Privacy</a>
+      <a href="terms.html">Terms</a>
+      <a href="disclosure.html">Disclosure</a>
+      <a href="#/feedback?kind=question">Contact</a>
+      <a href="#/feedback">Feature request</a>
+    </nav>
+  </div>
+</footer>
 
 <div id="toast" class="toast" role="status" hidden></div>
 

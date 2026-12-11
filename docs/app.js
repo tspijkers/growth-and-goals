@@ -1,4 +1,4 @@
-// Growth and Goals: the whole app in one file.
+// Growth, Income & Goals: the whole app in one file.
 // Screens: setup, dashboard, log a month, goals, settings (hash routes).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
@@ -9,7 +9,8 @@ const show = (id) => VIEWS.forEach((v) => { $(v).hidden = v !== id; });
 
 // Free plan limits (the database enforces the same ones).
 const FREE = { platforms: 1, streams: 3, openGoals: 1, months: 3 };
-const PLATFORMS = ['YouTube', 'TikTok', 'Instagram', 'X', 'Other'];
+const PLATFORMS = ['YouTube', 'TikTok', 'Instagram', 'Facebook', 'Snapchat', 'X', 'Other'];
+const platformLabel = (p) => (p === 'X' ? 'X (Twitter)' : p);
 const STREAM_IDEAS = ['Brand deals', 'Affiliate', 'Digital products', 'Ad revenue', 'Coaching', 'Memberships', 'Ad consulting', 'In-person events'];
 const COLORS = ['#2f6fde', '#e8833a', '#8fb3ef', '#1f8a4c', '#b04fb5', '#c9a227', '#5d6472', '#d1495b'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -62,6 +63,8 @@ const PLATFORM_LOOK = {
   YouTube: ['#fdecec', '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#c4302b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="M10 9l5 3-5 3z"/></svg>'],
   TikTok: ['#eef0f3', '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#14171f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3v11a4 4 0 11-4-4"/><path d="M14 3c0 3 2 5 5 5"/></svg>'],
   Instagram: ['#fcebf4', '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#b5307a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/></svg>'],
+  Facebook: ['#e9f0fc', '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1877f2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h-2a4 4 0 00-4 4v3H7v4h2v7h4v-7h3l1-4h-4V7a1 1 0 011-1h2z"/></svg>'],
+  Snapchat: ['#fff9cc', '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8a7a00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c-3 0-5 2.2-5 5v2.2l-1.6.5c-.5.2-.5.8 0 1l1.4.6c-.6 1.6-1.8 2.8-3.3 3.4.3.8 1.6 1 2.6 1.2.2.6.3 1.2.9 1.2.7 0 1.4-.4 2.6-.2 1.1.2 1.8 1.3 3.4 1.3s2.3-1.1 3.4-1.3c1.2-.2 1.9.2 2.6.2.6 0 .7-.6.9-1.2 1-.2 2.3-.4 2.6-1.2-1.5-.6-2.7-1.8-3.3-3.4l1.4-.6c.5-.2.5-.8 0-1l-1.6-.5V8c0-2.8-2-5-5-5z"/></svg>'],
   X: ['#eef0f3', '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#14171f" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l16 16M20 4L4 20"/></svg>'],
   Other: ['#e9f0fc', '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2f6fde" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg>'],
 };
@@ -94,6 +97,7 @@ async function loadAll() {
 
 const isPro = () => !!S.profile?.is_pro;
 const money = (n) => new Intl.NumberFormat('en-US', { style: 'currency', currency: S.profile?.currency || 'USD', maximumFractionDigits: 0 }).format(Math.round(n || 0));
+const currencySymbol = () => (new Intl.NumberFormat('en-US', { style: 'currency', currency: S.profile?.currency || 'USD' }).formatToParts(0).find((x) => x.type === 'currency') || {}).value || '';
 const taxRate = () => Number(S.profile?.tax_rate || 0) / 100;
 
 // Months newest first, each with its totals.
@@ -130,8 +134,8 @@ function goalProgress(rows) {
 // ---------------------------------------------------------------------------
 function renderTop(route) {
   $('top').innerHTML = `
-    <a class="brand" href="#/"><span class="brand-mark">${ICON.logo}</span>Growth and Goals</a>
-    <nav class="nav" aria-label="Main"><a href="#/" class="${route === 'dashboard' ? 'on' : ''}">Dashboard</a></nav>
+    <a class="brand" href="#/"><span class="brand-mark">${ICON.logo}</span>Growth, Income &amp; Goals</a>
+    <span style="flex:1 1 auto"></span>
     ${isPro() ? '<span class="pill">Pro</span>' : '<a class="pill" href="#/settings">Free plan · Upgrade</a>'}
     <a class="gear ${route === 'settings' ? 'on' : ''}" href="#/settings" aria-label="Settings" style="color:${route === 'settings' ? '#14171f' : '#5d6472'}">${ICON.gear}</a>`;
 }
@@ -145,7 +149,7 @@ function route() {
   let r = name || 'dashboard';
   if (needsSetup) r = 'setup';
   else if (r === 'setup') r = 'dashboard';
-  const views = { setup: viewSetup, dashboard: viewDashboard, log: viewLog, goals: viewGoals, settings: viewSettings };
+  const views = { setup: viewSetup, dashboard: viewDashboard, log: viewLog, goals: viewGoals, settings: viewSettings, feedback: viewFeedback };
   (views[r] || viewDashboard)(params);
   $('v-app').querySelector('.top').hidden = r === 'setup';
   if (r !== 'setup') renderTop(r);
@@ -158,13 +162,43 @@ function go(path) {
 const main = (html) => { $('main').innerHTML = html; };
 
 // ---------------------------------------------------------------------------
+// Feature requests and messages
+// ---------------------------------------------------------------------------
+const FEEDBACK_KINDS = [['idea', 'An idea or feature request'], ['problem', 'Something isn\'t working'], ['question', 'A question']];
+
+function viewFeedback(params) {
+  if (S.ui.feedbackSent) {
+    S.ui.feedbackSent = false;
+    return main(`<div class="wrap narrow page">
+      <div><a class="btn" href="#/">← Back to dashboard</a></div>
+      <section class="card pad" style="align-items:flex-start"><h1>Thank you!</h1><p class="sub">Your message is sent. Every idea is read, and the best ones end up in the app.</p>
+      <div class="btns"><a class="btn primary" href="#/">Back to dashboard</a><a class="btn" href="#/feedback">Send another</a></div></section>
+    </div>`);
+  }
+  const kind = FEEDBACK_KINDS.some(([k]) => k === params.get('kind')) ? params.get('kind') : 'idea';
+  main(`<div class="wrap narrow page">
+    <div><a class="btn" href="#/">← Back to dashboard</a></div>
+    <div><h1>Help make this better</h1><p class="sub" style="margin-top:6px;font-size:15px">What would make Growth, Income &amp; Goals more useful for you? Big or small, I'd love to hear it.</p></div>
+    <form class="card pad" data-form="feedback">
+      <fieldset style="border:0;margin:0;padding:0"><legend class="field" style="font-size:13px;font-weight:600;margin-bottom:8px">What is it about?</legend>
+        <div class="chips">${FEEDBACK_KINDS.map(([k, t]) => `<label class="chip-radio"><input type="radio" name="kind" value="${k}" ${k === kind ? 'checked' : ''}><span class="chip">${t}</span></label>`).join('')}</div>
+      </fieldset>
+      <div><label class="field" for="fb-msg">Your message</label>
+        <textarea class="inp" id="fb-msg" name="message" rows="7" maxlength="2000" required placeholder="e.g. I'd love to see which month was my best ever." style="resize:vertical"></textarea>
+        <p class="sub small" style="margin-top:6px">Up to 2,000 characters. If I have a question, I'll reply to ${esc(S.session.user.email)}.</p></div>
+      <div style="display:flex;justify-content:flex-end"><button class="btn primary" type="submit">Send</button></div>
+    </form>
+  </div>`);
+}
+
+// ---------------------------------------------------------------------------
 // Setup
 // ---------------------------------------------------------------------------
 function viewSetup() {
   main(`
   <div class="wrap" style="max-width: 640px">
   <form class="page" data-form="setup" style="gap: 20px">
-    <div class="brand" style="margin-top: 8px"><span class="brand-mark">${ICON.logo}</span>Growth and Goals</div>
+    <div class="brand" style="margin-top: 8px"><span class="brand-mark">${ICON.logo}</span>Growth, Income &amp; Goals</div>
     <div>
       <h1>Let's set up your tracker</h1>
       <p class="sub" style="margin-top: 8px; font-size: 16px">Three quick steps. You can change all of this later in Settings.</p>
@@ -173,10 +207,11 @@ function viewSetup() {
       <div style="display:flex;align-items:center;gap:12px"><span class="num">1</span><h2>Your platform</h2></div>
       <fieldset style="border:0;margin:0;padding:0">
         <legend class="field" style="font-size:13px;font-weight:600;margin-bottom:8px">Platform</legend>
-        <div class="chips">${PLATFORMS.map((p, i) => `<label class="chip-radio"><input type="radio" name="platform" value="${p}" ${i === 0 ? 'checked' : ''}><span class="chip">${p}</span></label>`).join('')}</div>
+        <div class="chips">${PLATFORMS.map((p, i) => `<label class="chip-radio"><input type="radio" name="platform" value="${p}" data-act="platform-pick" ${i === 0 ? 'checked' : ''}><span class="chip">${platformLabel(p)}</span></label>`).join('')}</div>
       </fieldset>
+      <div data-other hidden><label class="field" for="pother">Platform name</label><input class="inp" id="pother" name="other" maxlength="20" placeholder="e.g. Twitch"></div>
       <div><label class="field" for="acct">Account name</label><input class="inp" id="acct" name="account" required placeholder="@yourchannel"></div>
-      <p class="sub">Each month you'll log followers and views for this account. ${isPro() ? 'You can add more platforms in Settings.' : 'Free tracks 1 platform; add more with Pro.'}</p>
+      <p class="sub">Each month you'll log followers and views for this account. ${isPro() ? 'You can add more platforms and accounts in Settings.' : 'Free tracks 1 account. With Pro you can add more platforms and accounts.'}</p>
     </section>
     <section class="card pad">
       <div style="display:flex;align-items:center;gap:12px"><span class="num">2</span><h2>Where your money comes from</h2></div>
@@ -193,11 +228,14 @@ function viewSetup() {
       </div>
       <p class="sub">This part of your income is kept aside and never counts toward your goal. Use 0 to turn it off.</p>
       <div style="height:1px;background:#eef0f3"></div>
-      <div class="fields">
-        <div style="flex:2 1 260px"><label class="field" for="gname">What are you saving for?</label><input class="inp" id="gname" name="goal" required placeholder="e.g. New camera"></div>
-        <div><label class="field" for="gprice">Price</label><input class="inp" id="gprice" name="price" inputmode="decimal" required placeholder="5,000"></div>
+      <div data-goal class="page" style="gap:12px;padding:0">
+        <div class="fields">
+          <div style="flex:2 1 260px"><label class="field" for="gname">What are you saving for?</label><input class="inp" id="gname" name="goal" required placeholder="e.g. New camera"></div>
+          <div><label class="field" for="gprice">Price</label><input class="inp" id="gprice" name="price" inputmode="decimal" required placeholder="5,000"></div>
+        </div>
+        <p class="sub">Your after-tax income fills this goal. ${isPro() ? 'You can add more goals later.' : 'Pro lets you add more goals with pictures.'}</p>
       </div>
-      <p class="sub">Your after-tax income fills this goal. ${isPro() ? 'You can add more goals later.' : 'Pro lets you add more goals with pictures.'}</p>
+      <label style="display:flex;align-items:center;gap:10px;font-size:15px"><input type="checkbox" name="nogoal" data-act="no-goal" style="width:18px;height:18px">I don't have a goal right now</label>
     </section>
     <div style="display:flex;justify-content:flex-end"><button class="btn primary" type="submit">Finish setup</button></div>
   </form></div>`);
@@ -214,13 +252,16 @@ async function saveSetup(f) {
   const tax = num(d.get('tax'));
   const price = num(d.get('price'));
   if (tax == null || tax < 0 || tax > 100) return toast('Tax must be a number from 0 to 100.', true);
-  if (price == null || price < 0) return toast('Enter the goal price as a number.', true);
+  const noGoal = d.get('nogoal') === 'on';
+  if (!noGoal && (price == null || price < 0)) return toast('Enter the goal price as a number.', true);
+  const platform = d.get('platform') === 'Other' ? String(d.get('other') || '').trim() : d.get('platform');
+  if (!platform) return toast('Type the name of your platform.', true);
   const uid = S.session.user.id;
   const steps = [
     () => sb.from('profiles').update({ currency: d.get('currency'), tax_rate: tax }).eq('id', uid),
-    () => sb.from('platforms').insert({ platform: d.get('platform'), account_name: String(d.get('account')).trim() }),
+    () => sb.from('platforms').insert({ platform, account_name: String(d.get('account')).trim() }),
     () => sb.from('streams').insert(streams.map((name, i) => ({ name, sort_order: i }))),
-    () => sb.from('goals').insert({ name: String(d.get('goal')).trim(), price }),
+    ...(noGoal ? [] : [() => sb.from('goals').insert({ name: String(d.get('goal')).trim(), price })]),
   ];
   for (const s of steps) { const { error } = await s(); if (error) throw error; }
   await loadAll();
@@ -231,6 +272,48 @@ async function saveSetup(f) {
 // ---------------------------------------------------------------------------
 // Dashboard
 // ---------------------------------------------------------------------------
+const PLAT_SORTS = [['', 'Alphabetical'], ['followers', 'Followers'], ['followers-d', 'Follower growth'], ['followers-p', 'Follower growth %'], ['views', 'Views'], ['views-d', 'View growth'], ['views-p', 'View growth %']];
+
+// Growth from one month to the next: the change (d) and the percent (p).
+function growth(a, b) {
+  if (a == null || b == null) return null;
+  const d = Number(a) - Number(b);
+  return { d, p: Number(b) ? (d / Number(b)) * 100 : null };
+}
+const signOf = (n) => (n > 0 ? '+' : n < 0 ? '−' : '');
+const toneOf = (n) => (n > 0 ? 'up' : n < 0 ? 'down' : 'sub');
+const growNum = (g, fmt = int) => (g ? `<span class="${toneOf(g.d)}">${signOf(g.d)}${fmt(Math.abs(g.d))}</span>` : '<span class="sub">–</span>');
+const growPct = (g) => (g && g.p != null ? `<span class="${toneOf(g.p)}">${signOf(g.p)}${Math.abs(g.p).toFixed(Math.abs(g.p) < 10 && g.p !== 0 ? 1 : 0)}%</span>` : '<span class="sub">–</span>');
+
+// Sorts items by a key like 'views', 'views-d' (growth) or 'views-p' (growth %).
+function sortBy(items, key, now, before, nameOf) {
+  if (!key) return [...items].sort((x, y) => nameOf(x).localeCompare(nameOf(y), undefined, { sensitivity: 'base', numeric: true }));
+  const [k, kind] = key.split('-');
+  const val = (it) => {
+    if (!kind) return Number(now(it, k) ?? -Infinity);
+    const g = growth(now(it, k), before(it, k));
+    return (kind === 'p' ? g?.p : g?.d) ?? -Infinity;
+  };
+  return [...items].sort((x, y) => val(y) - val(x));
+}
+
+// A full-width row: a name on the left, then labelled columns.
+function rowCard(head, cells, cls = '') {
+  return `<div class="card pcard ${cls}" style="--cols:${cells.length}">
+    <div class="pname">${head.icon || ''}<div><p style="font-weight:${cls ? 700 : 600}">${head.name}</p>${head.sub ? `<p class="sub">${head.sub}</p>` : ''}</div></div>
+    ${cells.map(([label, html]) => `<div class="pcol"><p class="lbl">${label}</p><p class="pval">${html}</p></div>`).join('')}
+  </div>`;
+}
+
+function platformCells(a, b) {
+  const gf = growth(a?.followers, b?.followers);
+  const gv = growth(a?.views, b?.views);
+  return [
+    ['Followers', a?.followers != null ? int(a.followers) : '–'], ['Growth', growNum(gf)], ['Growth %', growPct(gf)],
+    ['Views', a?.views != null ? int(a.views) : '–'], ['Growth', growNum(gv)], ['Growth %', growPct(gv)],
+  ];
+}
+
 function viewDashboard() {
   const rows = monthRows();
   const pro = isPro();
@@ -241,11 +324,9 @@ function viewDashboard() {
   const { open, bought } = goalProgress(rows);
   const goal = open[0];
   const nextKey = last ? addMonths(last.key, 1) : addMonths(thisMonth(), -1);
-  const shownHistory = pro ? rows : rows.slice(0, FREE.months);
-  const hiddenCount = rows.length - shownHistory.length;
-
   const empty = !last;
   const stat = (label, value, note, cls = '') => `<div class="card ${cls}"><p class="lbl">${label}</p><p class="big">${value}</p><p class="sub">${note}</p></div>`;
+  const chartKind = S.ui.chart || 'income';
 
   main(`<div class="wrap page">
   <div class="page-head">
@@ -253,57 +334,69 @@ function viewDashboard() {
     <a class="btn primary" href="#/log?m=${nextKey}">+ Log a month</a>
   </div>
 
-  ${empty ? `<section class="card pad" style="align-items:flex-start"><h2>Log your first month</h2><p class="sub">Enter last month's followers, views and income. Your dashboard and goal fill in from there.</p><a class="btn primary" href="#/log?m=${nextKey}">Log ${monthName(nextKey)}</a></section>` : `
-  <section class="section">
-    <h2>Last month</h2>
-    <div class="row-wrap">
-      ${stat('Income', money(last.total), prev ? `${change(pct(last.total, prev.total), '%') || 'Same as'} ${pct(last.total, prev.total) ? 'vs' : ''} ${shortMonth(prev.key)}` : monthName(last.key))}
-      ${stat(`Set aside for tax (${Number(S.profile.tax_rate)}%)`, money(last.total - last.afterTax), 'Keep this, don\'t spend it')}
-      <div class="card good"><p class="lbl" style="color:#1f5e3a">After tax: goes to your goal</p><p class="big" style="color:#14532d">${money(last.afterTax)}</p><p class="sub" style="color:#1f5e3a">${goal ? `Added to ${esc(goal.name)}` : 'Add a goal to put it to work'}</p></div>
-    </div>
-  </section>`}
+  ${empty ? `<section class="card pad" style="align-items:flex-start"><h2>Log your first month</h2><p class="sub">Enter last month's followers, views and income. Your dashboard and goal fill in from there.</p><a class="btn primary" href="#/log?m=${nextKey}">Log ${monthName(nextKey)}</a></section>` : ''}
 
   <section class="section">
-    <h2>Revenue streams</h2>
-    <div class="row-wrap">
-      ${S.streams.map((s) => stat(esc(s.name), money(last?.byStream[s.id] || 0), `Last ${Math.min(windowN, recent.length || windowN)} months: ${money(sum(recent.map((r) => r.byStream[s.id] || 0)))}`)).join('')}
-    </div>
+    <div class="section-head"><h2>Platforms</h2><div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+      ${S.platforms.length > 1 ? `<div style="display:flex;align-items:center;gap:8px"><label for="plat-sort" class="sub">Sort by</label><select class="inp" id="plat-sort" data-act="plat-sort" style="width:auto;padding:6px 10px">${PLAT_SORTS.map(([v, t]) => `<option value="${v}" ${v === (S.ui.platSort || '') ? 'selected' : ''}>${t}</option>`).join('')}</select></div>` : ''}
+      <a href="#/settings" style="font-size:14px;font-weight:600">+ Add another platform</a></div></div>
+    ${(() => {
+      const tot = (r, k) => (r ? S.platforms.reduce((n, p) => n + Number(r.byPlatform[p.id]?.[k] || 0), 0) : null);
+      const T = (r) => (r ? { followers: tot(r, 'followers'), views: tot(r, 'views') } : null);
+      return rowCard({ name: 'Total Reach', sub: `All ${S.platforms.length} platform${S.platforms.length === 1 ? '' : 's'}` }, platformCells(T(last), T(prev)), 'combined');
+    })()}
+    ${sortBy(S.platforms, S.ui.platSort, (p, k) => last?.byPlatform[p.id]?.[k], (p, k) => prev?.byPlatform[p.id]?.[k], (p) => `${platformLabel(p.platform)} ${p.account_name}`)
+      .map((p) => rowCard({ icon: platformIcon(p.platform), name: esc(platformLabel(p.platform)), sub: esc(p.account_name) }, platformCells(last?.byPlatform[p.id], prev?.byPlatform[p.id]))).join('')}
   </section>
 
   <section class="section">
-    <div class="section-head"><h2>Platforms</h2><a href="#/settings" style="font-size:14px;font-weight:600">+ Add another platform</a></div>
-    ${S.platforms.map((p) => {
-      const a = last?.byPlatform[p.id];
-      const b = prev?.byPlatform[p.id];
-      const fDelta = a?.followers != null && b?.followers != null ? a.followers - b.followers : null;
-      const vPct = a?.views != null && b?.views ? pct(a.views, b.views) : null;
-      return `<div class="card" style="display:flex;flex-wrap:wrap;align-items:center;gap:24px">
-        <div style="display:flex;align-items:center;gap:12px;flex:1 1 200px">${platformIcon(p.platform)}<div><p style="font-weight:600">${esc(p.platform)}</p><p class="sub">${esc(p.account_name)}</p></div></div>
-        <div style="flex:1 1 160px"><p class="lbl">Followers</p><p style="margin-top:4px;font-size:22px;font-weight:700">${a?.followers != null ? int(a.followers) : '–'} <span style="font-size:13px">${change(fDelta)}</span></p></div>
-        <div style="flex:1 1 160px"><p class="lbl">Views</p><p style="margin-top:4px;font-size:22px;font-weight:700">${a?.views != null ? int(a.views) : '–'} <span style="font-size:13px">${change(vPct, '%')}</span></p></div>
-      </div>`;
-    }).join('')}
+    <div class="section-head"><h2>Income</h2>${empty ? '' : `<span class="sub">Last month: ${monthName(last.key)}</span>`}</div>
+    ${empty ? '' : `<div class="row-wrap">
+      ${stat('Total income', money(last.total), prev ? `${change(pct(last.total, prev.total), '%') || 'Same as'} ${pct(last.total, prev.total) ? 'vs' : ''} ${shortMonth(prev.key)}` : monthName(last.key))}
+      ${stat(`Set aside for tax (${Number(S.profile.tax_rate)}%)`, money(last.total - last.afterTax), 'Keep this, don\'t spend it')}
+      <div class="card good"><p class="lbl" style="color:#1f5e3a">${goal ? 'After tax: goes to your goal' : 'After tax'}</p><p class="big" style="color:#14532d">${money(last.afterTax)}</p><p class="sub" style="color:#1f5e3a">${goal ? `Added to ${esc(goal.name)}` : 'Yours to keep'}</p></div>
+    </div>`}
+    ${(() => {
+      // Trailing window: the last 3 (Free) or 12 (Pro) calendar months, ending with the latest logged month.
+      const trail = `Trailing ${windowN} months`;
+      const from = last ? addMonths(last.key, -(windowN - 1)) : null;
+      const inTrail = last ? rows.filter((r) => r.key >= from && r.key <= last.key) : [];
+      const sorts = [['', 'Alphabetical'], ['month', 'Last month'], ['month-d', 'Growth'], ['month-p', 'Growth %'], ['total', trail]];
+      const now = (st, k) => (k === 'total' ? sum(inTrail.map((r) => r.byStream[st.id] || 0)) : last ? last.byStream[st.id] || 0 : null);
+      const before = (st) => (prev ? prev.byStream[st.id] || 0 : null);
+      return `<div class="section-head" style="margin-top:6px"><p class="lbl">By revenue stream</p>
+        ${S.streams.length > 1 ? `<div style="display:flex;align-items:center;gap:8px"><label for="stream-sort" class="sub">Sort by</label><select class="inp" id="stream-sort" data-act="stream-sort" style="width:auto;padding:6px 10px">${sorts.map(([v, t]) => `<option value="${v}" ${v === (S.ui.streamSort || '') ? 'selected' : ''}>${t}</option>`).join('')}</select></div>` : ''}</div>
+      ${sortBy(S.streams, S.ui.streamSort, now, before, (st) => st.name).map((st) => {
+        const g = growth(now(st, 'month'), before(st));
+        return rowCard({ name: esc(st.name) }, [
+          ['Last month', last ? money(now(st, 'month')) : '–'], ['Growth', growNum(g, money)], ['Growth %', growPct(g)],
+          [trail, last ? money(now(st, 'total')) : '–'],
+        ]);
+      }).join('')}`;
+    })()}
   </section>
 
   <section class="section">
     <div class="section-head"><h2>${pro && open.length > 1 ? 'Your goals' : 'Your goal'}</h2><a href="#/goals" style="font-size:14px;font-weight:600">Manage goals</a></div>
-    ${goal ? (pro ? open : [goal]).map((g) => goalCard(g)).join('') : `<div class="card pad" style="align-items:flex-start"><p class="sub">No goal yet. What are you saving for?</p><a class="btn" href="#/goals">Add a goal</a></div>`}
+    ${goal ? (pro ? open : [goal]).map((g, i) => goalCard(g, false, i)).join('') : `<div class="card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px"><p class="sub">No goal right now. Saving for something? Add one any time.</p><a class="btn" href="#/goals">Add a goal</a></div>`}
     ${bought.length ? `<div><button class="btn link" type="button" data-act="toggle-achieved">${S.ui.showAchieved ? 'Hide achieved goals' : `Show achieved goals (${bought.length})`}</button></div>` : ''}
     ${S.ui.showAchieved ? bought.map(boughtCard).join('') : ''}
   </section>
 
   <section class="section">
-    <h2>Monthly income</h2>
-    ${pro ? chartPro(rows.slice(0, 12).reverse()) : chartLocked()}
-  </section>
-
-  ${empty ? '' : `<section class="section">
-    <h2>History</h2>
-    <div class="card" style="padding:8px 20px">
-      ${shownHistory.map((r) => `<div class="muted-row"><a href="#/log?m=${r.key}" style="font-weight:600;color:#14171f">${monthName(r.key)}</a><span>${money(r.total)} <span class="sub">· after tax ${money(r.afterTax)}</span></span></div>`).join('')}
+    <div class="section-head">
+      <h2>Over time</h2>
+      <div style="display:flex;align-items:center;gap:8px"><label for="chart-kind" class="sub">Show</label>
+        <select class="inp" id="chart-kind" data-act="chart-kind" style="width:auto;min-width:150px;padding:8px 12px">
+          ${[['income', 'Income'], ['followers', 'Followers'], ['views', 'Views']].map(([v, t]) => `<option value="${v}" ${v === chartKind ? 'selected' : ''}>${t}</option>`).join('')}
+        </select></div>
     </div>
-    ${hiddenCount > 0 ? `<p class="sub">You have ${hiddenCount} older month${hiddenCount === 1 ? '' : 's'} saved. <a href="#/settings" style="font-weight:600">Upgrade to Pro</a> to see all of them.</p>` : ''}
-  </section>`}
+    ${pro ? chartPro(rows.slice(0, 12).reverse(), chartKind) : chartLocked()}
+  </section>
+  <section class="card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
+    <div><p style="font-weight:600">Have an idea to make this better?</p><p class="sub">Tell me what you'd like to see next.</p></div>
+    <a class="btn" href="#/feedback">Share a feature request</a>
+  </section>
   </div>`);
 }
 
@@ -316,12 +409,12 @@ function goalCard(g, withActions = false, index = 0, count = 1) {
         <p style="font-size:15px"><strong>${money(g.saved)}</strong> <span class="sub">of ${money(g.price)}</span></p>
       </div>
       <div class="bar"><div style="width:${g.pct}%"></div></div>
-      <p class="sub">${g.pct >= 100 ? 'Fully funded. Mark it as bought when you get it.' : g.saved > 0 ? `${g.pct}% there · ${money(g.price - g.saved)} to go` : index > 0 ? 'Starts filling when the goal above is reached' : `${money(g.price)} to go`}</p>
+      <p class="sub">${g.pct >= 100 ? 'Fully funded. Mark it as achieved when you get it.' : g.saved > 0 ? `${g.pct}% there · ${money(g.price - g.saved)} to go` : index > 0 ? 'Starts filling when the goal above is reached' : `${money(g.price)} to go`}</p>
     </div>
     ${withActions ? `<div class="btns">
       ${isPro() && count > 1 ? `<button class="btn" type="button" data-act="goal-up" data-id="${g.id}" ${index === 0 ? 'disabled' : ''} aria-label="Move ${esc(g.name)} up">↑</button><button class="btn" type="button" data-act="goal-down" data-id="${g.id}" ${index === count - 1 ? 'disabled' : ''} aria-label="Move ${esc(g.name)} down">↓</button>` : ''}
       <button class="btn" type="button" data-act="edit" data-id="goal:${g.id}">Edit</button>
-      <button class="btn" type="button" data-act="buy" data-id="${g.id}">Mark as bought</button>
+      <button class="btn" type="button" data-act="buy" data-id="${g.id}">Mark as achieved</button>
     </div>` : ''}
   </div>`;
 }
@@ -329,23 +422,65 @@ function goalCard(g, withActions = false, index = 0, count = 1) {
 function boughtCard(g) {
   return `<div class="card" style="display:flex;flex-wrap:wrap;align-items:center;gap:16px">
     <span class="tick">${ICON.tick}</span>
-    <div style="flex:1 1 260px"><p style="font-weight:700">${esc(g.name)}</p><p class="sub">Bought ${dateName(g.bought_on)} for ${money(g.bought_price ?? g.price)}</p></div>
+    <div style="flex:1 1 260px"><p style="font-weight:700">${esc(g.name)}</p><p class="sub">Achieved ${dateName(g.bought_on)} for ${money(g.bought_price ?? g.price)}</p></div>
     <span style="font-weight:600;color:#1f7a45">Goal reached</span>
   </div>`;
 }
 
-function chartPro(rows) {
+// A round step for the vertical axis: 1, 2, 2.5 or 5 times a power of 10.
+function niceStep(max, ticks = 4) {
+  const raw = max / ticks;
+  const pow = 10 ** Math.floor(Math.log10(raw || 1));
+  return [1, 2, 2.5, 5, 10].map((m) => m * pow).find((s) => s >= raw) || pow * 10;
+}
+// Short axis labels: 1,500 -> 1.5K, 2,000,000 -> 2M.
+function shortNum(n, isMoney) {
+  const a = Math.abs(n);
+  const s = a >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : a >= 1e3 ? `${+(n / 1e3).toFixed(1)}K` : `${n}`;
+  if (!isMoney) return s;
+  const sym = currencySymbol();
+  return `${sym}${s}`;
+}
+
+function chartPro(rows, kind = 'income') {
   if (!rows.length) return '<div class="card"><p class="sub">Your chart appears once you log a month.</p></div>';
-  const max = Math.max(...rows.map((r) => r.total), 1);
+  // Each series: an id, a name and a value per month. Income stacks streams; followers and views stack platforms.
+  const all = kind === 'income'
+    ? S.streams.map((s) => ({ id: s.id, name: s.name, get: (r) => r.byStream[s.id] || 0 }))
+    : S.platforms.map((p) => ({ id: p.id, name: `${platformLabel(p.platform)} ${p.account_name}`, get: (r) => Number(r.byPlatform[p.id]?.[kind] || 0) }));
+  all.forEach((x, i) => { x.color = COLORS[i % COLORS.length]; });
+  const hidden = (S.ui.hidden ||= {})[kind] ||= [];
+  const series = all.filter((x) => !hidden.includes(x.id));
+  const totals = rows.map((r) => sum(series.map((x) => x.get(r))));
+  const isMoney = kind === 'income';
+  const fmt = isMoney ? money : int;
+  const what = { income: 'Income', followers: 'Followers at month end', views: 'Views' }[kind];
+  const step = niceStep(Math.max(...totals, 1));
+  const top = Math.ceil(Math.max(...totals, 1) / step) * step;
+  const ticks = [];
+  for (let v = 0; v <= top + step / 2; v += step) ticks.push(v);
+  const H = 220;
+
   return `<div class="card chart" style="display:flex;flex-direction:column;gap:12px">
-    <div class="legend">${S.streams.map((s, i) => `<span><i style="background:${COLORS[i % COLORS.length]}"></i>${esc(s.name)}</span>`).join('')}</div>
-    <div class="bars" role="img" aria-label="Monthly income by stream for the last ${rows.length} months">
-      ${rows.map((r) => `<div title="${monthName(r.key)}: ${money(r.total)}">${S.streams.map((s, i) => {
-        const v = r.byStream[s.id] || 0;
-        return v > 0 ? `<div style="height:${Math.max(2, (v / max) * 200)}px;background:${COLORS[i % COLORS.length]}"></div>` : '';
-      }).join('')}</div>`).join('')}
+    <div class="legend">${all.map((x) => {
+      const off = hidden.includes(x.id);
+      return `<button type="button" class="legend-item ${off ? 'off' : ''}" data-act="legend-toggle" data-kind="${kind}" data-id="${x.id}" aria-pressed="${!off}" title="${off ? 'Show' : 'Hide'} ${esc(x.name)}"><i style="background:${x.color}"></i>${esc(x.name)}</button>`;
+    }).join('')}${hidden.length ? `<button type="button" class="legend-item reset" data-act="legend-all" data-kind="${kind}">Show all</button>` : ''}</div>
+    ${series.length ? `<div class="plot">
+      <div class="yaxis" style="height:${H}px">${ticks.map((v) => `<span style="bottom:${(v / top) * H}px">${shortNum(v, isMoney)}</span>`).join('')}</div>
+      <div style="flex:1 1 auto;min-width:0">
+        <div class="bars" style="height:${H}px" role="img" aria-label="${what} for the last ${rows.length} months">
+          ${ticks.map((v) => `<div class="gridline" style="bottom:${(v / top) * H}px"></div>`).join('')}
+          ${rows.map((r, j) => `<div class="col" title="${monthName(r.key)}: ${fmt(totals[j])}">${series.map((x) => {
+            const v = x.get(r);
+            return v > 0 ? `<div style="height:${Math.max(2, (v / top) * H - 2)}px;background:${x.color}" title="${esc(x.name)}, ${monthName(r.key)}: ${fmt(v)}"></div>` : '';
+          }).join('')}</div>`).join('')}
+        </div>
+        <div class="bar-labels">${rows.map((r) => `<span>${shortMonth(r.key)}</span>`).join('')}</div>
+      </div>
     </div>
-    <div class="bar-labels">${rows.map((r) => `<span>${shortMonth(r.key)}</span>`).join('')}</div>
+    <p class="sub small">${what}, last ${rows.length} month${rows.length === 1 ? '' : 's'}${hidden.length ? ', selected only' : ''}. Latest: ${fmt(totals[totals.length - 1])}. Click a name above to hide or show it.</p>`
+    : '<p class="sub" style="padding:40px 0;text-align:center">Everything is hidden. Click a name above to show it again.</p>'}
   </div>`;
 }
 
@@ -396,7 +531,7 @@ function viewLog(params) {
         const v = cur?.byPlatform[p.id];
         const b = before?.byPlatform[p.id];
         return `<section class="card pad">
-          <div style="display:flex;align-items:center;gap:12px">${platformIcon(p.platform)}<div><h2>${esc(p.platform)}</h2><p class="sub">${esc(p.account_name)}</p></div></div>
+          <div style="display:flex;align-items:center;gap:12px">${platformIcon(p.platform)}<div><h2>${esc(platformLabel(p.platform))}</h2><p class="sub">${esc(p.account_name)}</p></div></div>
           <div class="fields">
             <div><label class="field" for="f-${p.id}">Followers at month end</label><input class="inp" id="f-${p.id}" name="f:${p.id}" inputmode="numeric" value="${v?.followers != null ? int(v.followers) : ''}">${b?.followers != null ? `<p class="sub small" style="margin-top:6px">${monthName(before.key)}: ${int(b.followers)}</p>` : ''}</div>
             <div><label class="field" for="v-${p.id}">Views this month</label><input class="inp" id="v-${p.id}" name="v:${p.id}" inputmode="numeric" value="${v?.views != null ? int(v.views) : ''}">${b?.views != null ? `<p class="sub small" style="margin-top:6px">${monthName(before.key)}: ${int(b.views)}</p>` : ''}</div>
@@ -406,7 +541,7 @@ function viewLog(params) {
       <section class="card pad">
         <h2>Income this month</h2>
         <p class="sub">Before tax. Leave a stream empty if it earned nothing.</p>
-        ${S.streams.map((s) => `<div><label class="field" for="i-${s.id}">${esc(s.name)}</label><input class="inp" id="i-${s.id}" name="i:${s.id}" inputmode="decimal" data-act="recalc" value="${cur?.byStream[s.id] ? int(cur.byStream[s.id]) : ''}"></div>`).join('')}
+        ${S.streams.map((s) => `<div><label class="field" for="i-${s.id}">${esc(s.name)} (${esc(S.profile.currency)})</label><div class="money-inp"><span aria-hidden="true">${esc(currencySymbol())}</span><input class="inp" id="i-${s.id}" name="i:${s.id}" inputmode="decimal" data-act="recalc" placeholder="0" value="${cur?.byStream[s.id] ? int(cur.byStream[s.id]) : ''}"></div></div>`).join('')}
       </section>
     </div>
     <aside class="card pad">
@@ -470,6 +605,7 @@ function viewGoals() {
   const canAdd = pro || open.length < FREE.openGoals;
   const ed = S.ui.editing;
   main(`<div class="wrap narrow page" style="gap:24px">
+  <div><a class="btn" href="#/">← Back to dashboard</a></div>
   <div class="page-head">
     <div><h1>Goals</h1><p class="sub" style="margin-top:6px;font-size:15px">Your after-tax money fills your goals from the top down.${pro ? ' Use the arrows to change the order.' : ''}</p></div>
     ${canAdd && ed !== 'goal:new' ? '<button class="btn primary" type="button" data-act="edit" data-id="goal:new">+ Add goal</button>' : ''}
@@ -480,7 +616,7 @@ function viewGoals() {
     ${open.length ? open.map((g, i) => (ed === `goal:${g.id}` ? goalForm(g) : S.ui.buying === g.id ? buyForm(g) : goalCard(g, true, i, open.length))).join('') : '<div class="card"><p class="sub">No open goals. Add one to start filling it.</p></div>'}
   </section>
   ${!pro ? `<div class="card pro" style="display:flex;flex-wrap:wrap;align-items:center;gap:16px">${ICON.lock}<div style="flex:1 1 320px"><p style="font-weight:700">Saving for more than one thing?</p><p class="sub">Pro gives you unlimited goals, funded in the order you choose.</p></div><a class="btn dark" href="#/settings">Get Pro · $29 once</a></div>` : ''}
-  ${bought.length ? `<section class="section"><h2>Bought</h2>${bought.map(boughtCard).join('')}</section>` : ''}
+  ${bought.length ? `<section class="section"><h2>Achieved</h2>${bought.map(boughtCard).join('')}</section>` : ''}
   </div>`);
 }
 
@@ -498,13 +634,13 @@ function goalForm(g) {
 function buyForm(g) {
   const today = new Date().toISOString().slice(0, 10);
   return `<form class="card pad" data-form="buy" data-id="${g.id}">
-    <h2>Mark ${esc(g.name)} as bought</h2>
+    <h2>Mark ${esc(g.name)} as achieved</h2>
     <div class="fields">
-      <div><label class="field" for="bp">What did you pay?</label><input class="inp" id="bp" name="price" inputmode="decimal" required value="${int(g.price)}"></div>
+      <div><label class="field" for="bp">What did it cost?</label><input class="inp" id="bp" name="price" inputmode="decimal" required value="${int(g.price)}"></div>
       <div><label class="field" for="bd">When?</label><input class="inp" id="bd" name="date" type="date" required value="${today}"></div>
     </div>
     <p class="sub">The price comes out of your saved money; anything left over flows to your next goal.</p>
-    <div class="btns"><button class="btn primary" type="submit">Mark as bought</button><button class="btn" type="button" data-act="cancel">Cancel</button></div>
+    <div class="btns"><button class="btn primary" type="submit">Mark as achieved</button><button class="btn" type="button" data-act="cancel">Cancel</button></div>
   </form>`;
 }
 
@@ -529,20 +665,16 @@ async function moveGoal(id, dir) {
 // ---------------------------------------------------------------------------
 function viewSettings() {
   const pro = isPro();
-  const ed = S.ui.editing;
-  const canPlatform = pro || S.platforms.length < FREE.platforms;
-  const canStream = pro || S.streams.length < FREE.streams;
-  const proTag = '<span style="font-size:13px;font-weight:600;color:#7a5b0e">Pro</span>';
-
-  const itemRow = (kind, item, label) => (ed === `${kind}:${item.id}` ? itemForm(kind, item) : `<div class="muted-row"><span>${label}</span><div class="btns"><button class="btn" type="button" data-act="edit" data-id="${kind}:${item.id}">Edit</button></div></div>`);
+  const head = (title, note) => `<div class="set-head"><h2>${title}</h2>${note ? `<p class="sub">${note}</p>` : ''}</div>`;
+  const saveRow = '<div class="set-save"><button class="btn primary" type="submit">Save changes</button></div>';
 
   main(`<div class="wrap narrow page" style="gap:24px">
   <h1>Settings</h1>
 
-  ${pro ? `<section class="card pad pro"><p style="font-size:13px;font-weight:700;color:#7a5b0e;letter-spacing:.04em">PRO</p><h2 style="font-size:22px">You have Pro. Thank you!</h2><p class="sub">Unlimited platforms, streams and goals, all your history and charts.</p></section>` : `
+  ${pro ? `<section class="card pad pro">${head('Your plan: Pro', 'Unlimited platforms, streams and goals, all your history and charts. Thank you!')}</section>` : `
   <section class="card pad pro">
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:16px">
-      <div><p style="font-size:13px;font-weight:700;color:#7a5b0e;letter-spacing:.04em">PRO</p><h2 style="margin-top:4px;font-size:22px">$29 once, yours for life</h2></div>
+      ${head('Your plan: Free', 'Get Pro for $29 once, yours for life.')}
       <button class="btn dark" type="button" data-act="upgrade">Upgrade to Pro</button>
     </div>
     <ul style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:15px;line-height:1.4">
@@ -555,33 +687,33 @@ function viewSettings() {
     </form>
   </section>`}
 
-  <section class="card pad">
-    <h2>Platforms</h2>
-    <div>
-      ${S.platforms.map((p) => itemRow('platform', p, `<strong>${esc(p.platform)}</strong> <span class="sub">· ${esc(p.account_name)}</span>`)).join('')}
-      ${ed === 'platform:new' ? itemForm('platform') : `<div class="muted-row"><span class="sub">Add another platform</span>${canPlatform ? '<button class="btn" type="button" data-act="edit" data-id="platform:new">Add</button>' : proTag}</div>`}
-    </div>
-  </section>
+  <form data-form="settings" class="page" style="gap:24px;padding:0">
+    <section class="card pad">
+      ${head('Platforms', 'The accounts you log followers and views for each month.')}
+      <div data-rows="platform">${S.platforms.map((p) => platformRow(p.id, p)).join('')}</div>
+      ${addButton('platform')}
+      ${saveRow}
+    </section>
 
-  <section class="card pad">
-    <h2>Revenue streams</h2>
-    <div>
-      ${S.streams.map((s) => itemRow('stream', s, `<strong>${esc(s.name)}</strong>`)).join('')}
-      ${ed === 'stream:new' ? itemForm('stream') : `<div class="muted-row"><span class="sub">Add a stream</span>${canStream ? '<button class="btn" type="button" data-act="edit" data-id="stream:new">Add</button>' : proTag}</div>`}
-    </div>
-  </section>
+    <section class="card pad">
+      ${head('Revenue streams', 'Where your income comes from. Each one gets its own box when you log a month.')}
+      <div data-rows="stream">${S.streams.map((s) => streamRow(s.id, s)).join('')}</div>
+      ${addButton('stream')}
+      ${saveRow}
+    </section>
 
-  <form class="card pad" data-form="money">
-    <h2>Money</h2>
-    <div class="fields">
-      <div><label class="field" for="cur">Currency</label>${currencySelect('cur', 'currency', S.profile.currency)}</div>
-      <div><label class="field" for="tax">Set aside for tax</label><div style="display:flex;align-items:center;gap:8px"><input class="inp" id="tax" name="tax" inputmode="decimal" value="${Number(S.profile.tax_rate)}"><strong>%</strong></div></div>
-    </div>
-    <div><button class="btn primary" type="submit">Save</button></div>
+    <section class="card pad">
+      ${head('Money', 'Your currency, and how much of your income to set aside for tax.')}
+      <div class="fields">
+        <div><label class="field" for="cur">Currency</label>${currencySelect('cur', 'currency', S.profile.currency)}</div>
+        <div><label class="field" for="tax">Set aside for tax</label><div style="display:flex;align-items:center;gap:8px"><input class="inp" id="tax" name="tax" inputmode="decimal" value="${Number(S.profile.tax_rate)}"><strong>%</strong></div></div>
+      </div>
+      ${saveRow}
+    </section>
   </form>
 
   <section class="card pad">
-    <h2>Account</h2>
+    ${head('Account', '')}
     <div>
       <div class="muted-row"><span>Email</span><strong>${esc(S.session.user.email)}</strong></div>
       <div class="muted-row"><label for="opt" style="font-size:15px">Send me product updates and tips</label><input id="opt" type="checkbox" data-act="optin" style="width:20px;height:20px" ${S.profile.marketing_opt_in ? 'checked' : ''}></div>
@@ -591,24 +723,93 @@ function viewSettings() {
     </div>
   </section>
   </div>`);
+  updateAddButtons();
 }
 
-function itemForm(kind, item) {
-  const isP = kind === 'platform';
-  return `<form class="muted-row" data-form="${kind}" data-id="${item ? item.id : ''}" style="align-items:flex-end">
-    <div class="fields" style="flex:1 1 360px">
-      ${isP ? `<div><label class="field" for="pp">Platform</label><select class="inp" id="pp" name="platform">${PLATFORMS.map((p) => `<option ${p === item?.platform ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
-      <div><label class="field" for="pa">Account name</label><input class="inp" id="pa" name="account" required value="${esc(item?.account_name || '')}"></div>`
-    : `<div><label class="field" for="sn">Stream name</label><input class="inp" id="sn" name="name" required value="${esc(item?.name || '')}"></div>`}
-    </div>
-    <div class="btns"><button class="btn primary" type="submit">Save</button><button class="btn" type="button" data-act="cancel">Cancel</button>
-    ${item ? `<button class="btn danger" type="button" data-act="delete-item" data-id="${kind}:${item.id}">Delete</button>` : ''}</div>
-  </form>`;
+const rowLimit = { platform: () => (isPro() ? Infinity : FREE.platforms), stream: () => (isPro() ? Infinity : FREE.streams) };
+const addButton = (kind) => `<div class="set-add"><button class="btn" type="button" data-act="add-row" data-kind="${kind}">+ Add ${kind === 'platform' ? 'a platform' : 'a stream'}</button><span class="sub" data-limit="${kind}" hidden>More ${kind === 'platform' ? 'platforms and accounts' : 'streams'} with Pro</span></div>`;
+
+function updateAddButtons() {
+  for (const kind of ['platform', 'stream']) {
+    const full = document.querySelectorAll(`[data-rows="${kind}"] > .set-row`).length >= rowLimit[kind]();
+    const btn = document.querySelector(`[data-act="add-row"][data-kind="${kind}"]`);
+    if (btn) btn.hidden = full;
+    const note = document.querySelector(`[data-limit="${kind}"]`);
+    if (note) note.hidden = !full;
+  }
+}
+
+function platformRow(key, p) {
+  const known = !p || PLATFORMS.includes(p.platform);
+  const pick = known ? (p?.platform || 'YouTube') : 'Other';
+  return `<div class="set-row" data-key="${key}">
+    <div><label class="field" for="pp-${key}">Platform</label><select class="inp" id="pp-${key}" name="pp:${key}" data-act="plat-select">${PLATFORMS.map((x) => `<option value="${x}" ${x === pick ? 'selected' : ''}>${platformLabel(x)}</option>`).join('')}</select></div>
+    <div data-other ${pick === 'Other' ? '' : 'hidden'}><label class="field" for="po-${key}">Platform name</label><input class="inp" id="po-${key}" name="po:${key}" maxlength="20" placeholder="e.g. Twitch" value="${known ? '' : esc(p.platform)}"></div>
+    <div><label class="field" for="pa-${key}">Account name</label><input class="inp" id="pa-${key}" name="pa:${key}" placeholder="@yourchannel" value="${esc(p?.account_name || '')}"></div>
+    ${p ? `<button class="btn danger" type="button" data-act="delete-item" data-id="platform:${p.id}">Delete</button>` : '<button class="btn" type="button" data-act="remove-row">Remove</button>'}
+  </div>`;
+}
+
+function streamRow(key, s) {
+  return `<div class="set-row" data-key="${key}">
+    <div><label class="field" for="sn-${key}">Stream name</label><input class="inp" id="sn-${key}" name="sn:${key}" placeholder="e.g. Brand deals" value="${esc(s?.name || '')}"></div>
+    ${s ? `<button class="btn danger" type="button" data-act="delete-item" data-id="stream:${s.id}">Delete</button>` : '<button class="btn" type="button" data-act="remove-row">Remove</button>'}
+  </div>`;
+}
+
+let newRowCount = 0;
+
+// Saves every section of the settings page at once, then goes to the dashboard.
+async function saveSettings(f) {
+  const d = new FormData(f);
+  const tax = num(d.get('tax'));
+  if (tax == null || tax < 0 || tax > 100) return toast('Tax must be a number from 0 to 100.', true);
+
+  const platforms = [...f.querySelectorAll('[data-rows="platform"] > .set-row')].map((r) => {
+    const k = r.dataset.key;
+    const pick = d.get(`pp:${k}`);
+    return { k, platform: pick === 'Other' ? String(d.get(`po:${k}`) || '').trim() : pick, account_name: String(d.get(`pa:${k}`) || '').trim() };
+  });
+  const streams = [...f.querySelectorAll('[data-rows="stream"] > .set-row')].map((r) => ({ k: r.dataset.key, name: String(d.get(`sn:${r.dataset.key}`) || '').trim() }));
+  const isNew = (k) => k.startsWith('new');
+
+  for (const p of platforms) {
+    if (isNew(p.k) && !p.account_name && (d.get(`pp:${p.k}`) !== 'Other' || !p.platform)) continue; // blank new row
+    if (!p.platform) return toast('Type a name for each "Other" platform.', true);
+    if (!p.account_name) return toast('Each platform needs an account name.', true);
+  }
+  for (const s of streams) if (!s.name && !isNew(s.k)) return toast('Each stream needs a name. Use Delete to remove one.', true);
+
+  const steps = [];
+  const pr = await sb.from('profiles').update({ currency: d.get('currency'), tax_rate: tax }).eq('id', S.session.user.id);
+  if (pr.error) throw pr.error;
+
+  let order = S.platforms.length;
+  for (const p of platforms) {
+    const row = { platform: p.platform, account_name: p.account_name };
+    if (!isNew(p.k)) {
+      const old = S.platforms.find((x) => x.id === p.k);
+      if (old && (old.platform !== row.platform || old.account_name !== row.account_name)) steps.push(sb.from('platforms').update(row).eq('id', p.k));
+    } else if (p.account_name) steps.push(sb.from('platforms').insert({ ...row, sort_order: order++ }));
+  }
+  order = S.streams.length;
+  for (const s of streams) {
+    if (!isNew(s.k)) {
+      const old = S.streams.find((x) => x.id === s.k);
+      if (old && old.name !== s.name) steps.push(sb.from('streams').update({ name: s.name }).eq('id', s.k));
+    } else if (s.name) steps.push(sb.from('streams').insert({ name: s.name, sort_order: order++ }));
+  }
+  // One at a time, so the free-plan limit is checked in order.
+  for (const step of steps) { const { error } = await step; if (error) throw error; }
+
+  await loadAll();
+  toast('Saved.');
+  go('#/');
 }
 
 function downloadCsv() {
   const rows = monthRows().slice().reverse();
-  const head = ['Month', ...S.platforms.flatMap((p) => [`${p.platform} ${p.account_name} followers`, `${p.platform} ${p.account_name} views`]), ...S.streams.map((s) => s.name), 'Total income', `Tax (${Number(S.profile.tax_rate)}%)`, 'After tax'];
+  const head = ['Month', ...S.platforms.flatMap((p) => [`${platformLabel(p.platform)} ${p.account_name} followers`, `${platformLabel(p.platform)} ${p.account_name} views`]), ...S.streams.map((s) => s.name), 'Total income', `Tax (${Number(S.profile.tax_rate)}%)`, 'After tax'];
   const lines = rows.map((r) => [
     r.key,
     ...S.platforms.flatMap((p) => [r.byPlatform[p.id]?.followers ?? '', r.byPlatform[p.id]?.views ?? '']),
@@ -641,7 +842,7 @@ async function requestDelete() {
 
 function showDeleteConfirm() {
   $('message-box').innerHTML = `
-    <div class="brand"><span class="brand-mark">${ICON.logo}</span>Growth and Goals</div>
+    <div class="brand"><span class="brand-mark">${ICON.logo}</span>Growth, Income &amp; Goals</div>
     <h1>Delete your account?</h1>
     <p class="sub">This removes your account and all your months, goals and settings for good. It can't be undone.</p>
     <div class="btns" style="flex-direction:column">
@@ -665,7 +866,7 @@ async function confirmDelete(btn) {
   }
   await sb.auth.signOut();
   history.replaceState(null, '', location.pathname);
-  $('message-box').innerHTML = `<div class="brand"><span class="brand-mark">${ICON.logo}</span>Growth and Goals</div><h1>Your account is deleted</h1><p class="sub">All your data has been removed. Thanks for trying Growth and Goals.</p>`;
+  $('message-box').innerHTML = `<div class="brand"><span class="brand-mark">${ICON.logo}</span>Growth, Income &amp; Goals</div><h1>Your account is deleted</h1><p class="sub">All your data has been removed. Thanks for trying Growth, Income &amp; Goals.</p>`;
   show('v-message');
 }
 
@@ -692,6 +893,13 @@ document.addEventListener('click', (e) => {
       const empty = ['s1', 's2', 's3'].map($).find((i) => !i.value.trim());
       if (empty) empty.value = el.dataset.v; else toast('All 3 streams are filled. Change one by typing over it.');
     },
+    'legend-toggle': () => {
+      const list = ((S.ui.hidden ||= {})[el.dataset.kind] ||= []);
+      const i = list.indexOf(id);
+      if (i >= 0) list.splice(i, 1); else list.push(id);
+      route();
+    },
+    'legend-all': () => { (S.ui.hidden ||= {})[el.dataset.kind] = []; route(); },
     'toggle-achieved': () => { S.ui.showAchieved = !S.ui.showAchieved; route(); },
     edit: () => { S.ui.editing = id; S.ui.buying = null; route(); },
     cancel: () => { S.ui.editing = null; S.ui.buying = null; route(); },
@@ -715,6 +923,14 @@ document.addEventListener('click', (e) => {
       const { error } = await sb.from('months').delete().eq('id', id); if (error) throw error;
       await loadAll(); toast('Month deleted.'); go('#/');
     }),
+    'add-row': () => {
+      const kind = el.dataset.kind;
+      const key = `new${++newRowCount}`;
+      document.querySelector(`[data-rows="${kind}"]`).insertAdjacentHTML('beforeend', kind === 'platform' ? platformRow(key) : streamRow(key));
+      updateAddButtons();
+      document.querySelector(`[data-rows="${kind}"] > .set-row:last-child input:not([hidden] input), [data-rows="${kind}"] > .set-row:last-child select`)?.focus();
+    },
+    'remove-row': () => { el.closest('.set-row').remove(); updateAddButtons(); },
     upgrade: () => { toast('Payments open soon. Have a Pro code? Enter it below.'); $('code')?.focus(); },
     csv: downloadCsv,
     signout: () => sb.auth.signOut(),
@@ -727,6 +943,16 @@ document.addEventListener('click', (e) => {
 document.addEventListener('change', (e) => {
   const act = e.target.dataset?.act;
   if (act === 'pick-month') go(`#/log?m=${e.target.value}`);
+  if (act === 'no-goal') {
+    const box = document.querySelector('[data-goal]');
+    box.hidden = e.target.checked;
+    box.querySelectorAll('input').forEach((i) => { i.required = !e.target.checked; });
+  }
+  if (act === 'stream-sort') { S.ui.streamSort = e.target.value; route(); }
+  if (act === 'plat-sort') { S.ui.platSort = e.target.value; route(); }
+  if (act === 'chart-kind') { S.ui.chart = e.target.value; route(); }
+  if (act === 'platform-pick') { const o = document.querySelector('[data-other]'); o.hidden = e.target.value !== 'Other'; if (!o.hidden) $('pother').focus(); }
+  if (act === 'plat-select') { const o = e.target.closest('.set-row').querySelector('[data-other]'); o.hidden = e.target.value !== 'Other'; if (!o.hidden) o.querySelector('input').focus(); }
   if (act === 'optin') busy(e.target, async () => {
     const { error } = await sb.from('profiles').update({ marketing_opt_in: e.target.checked }).eq('id', S.session.user.id);
     if (error) throw error;
@@ -763,24 +989,13 @@ document.addEventListener('submit', (e) => {
       if (error) throw error;
       S.ui.buying = null; await loadAll(); toast('Congratulations! Goal reached.'); route();
     },
-    platform: async () => {
-      const row = { platform: d.get('platform'), account_name: String(d.get('account')).trim() };
-      const r = id ? await sb.from('platforms').update(row).eq('id', id) : await sb.from('platforms').insert({ ...row, sort_order: S.platforms.length });
-      if (r.error) throw r.error;
-      S.ui.editing = null; await loadAll(); route();
-    },
-    stream: async () => {
-      const row = { name: String(d.get('name')).trim() };
-      const r = id ? await sb.from('streams').update(row).eq('id', id) : await sb.from('streams').insert({ ...row, sort_order: S.streams.length });
-      if (r.error) throw r.error;
-      S.ui.editing = null; await loadAll(); route();
-    },
-    money: async () => {
-      const tax = num(d.get('tax'));
-      if (tax == null || tax < 0 || tax > 100) return toast('Tax must be a number from 0 to 100.', true);
-      const { error } = await sb.from('profiles').update({ currency: d.get('currency'), tax_rate: tax }).eq('id', S.session.user.id);
-      if (error) throw error;
-      await loadAll(); toast('Saved.'); route();
+    settings: () => saveSettings(f),
+    feedback: async () => {
+      const message = String(d.get('message') || '').trim();
+      if (!message) return toast('Type your message first.', true);
+      const { error } = await sb.functions.invoke('feedback', { body: { kind: d.get('kind') || 'idea', message } });
+      if (error) return toast('Sorry, that didn\'t send. Please try again in a minute.', true);
+      S.ui.feedbackSent = true; go('#/feedback');
     },
     redeem: async () => {
       const { data, error } = await sb.rpc('redeem_pro_code', { p_code: d.get('code') });
@@ -804,6 +1019,7 @@ window.addEventListener('hashchange', () => { S.ui.editing = null; S.ui.buying =
 // Start
 // ---------------------------------------------------------------------------
 async function start() {
+  $('year').textContent = new Date().getFullYear();
   if (!cfg.supabaseUrl || !cfg.supabaseAnonKey) return show('v-setup');
   sb = createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
   const confirmingDelete = new URLSearchParams(location.search).get('confirm') === 'delete';

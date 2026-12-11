@@ -58,6 +58,7 @@ const session = { user: { id: uid, email: 'you@example.com' } };
 export function createClient() {
   return {
     from: (t) => new Q(t),
+    functions: { invoke: async (name, { body }) => { (window.__sent ||= []).push({ name, body }); return { data: { ok: true }, error: null }; } },
     rpc: async (name) => {
       if (name === 'redeem_pro_code') { db.profiles[0].is_pro = true; return { data: 'ok', error: null }; }
       return { data: null, error: null };

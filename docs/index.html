@@ -4,175 +4,61 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Growth and Goals</title>
-<style>
-  :root {
-    --bg: #f6f7f9; --panel: #ffffff; --ink: #14171f; --quiet: #5d6472; --line: #e3e6eb;
-    --accent: #2f6fde; --accent-ink: #ffffff; --ok: #1f8a4c; --bad: #c0392b; --pro: #b8901c;
-    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    color: var(--ink); background: var(--bg);
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; }
-  .card { width: min(420px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 20px;
-          padding: 32px; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 18px 40px -20px rgba(0,0,0,.18); }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; margin-bottom: 24px; }
-  .brand-mark { width: 32px; height: 32px; border-radius: 10px; background: var(--accent); display: grid; place-items: center; }
-  .brand-mark svg { width: 18px; height: 18px; stroke: #fff; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-  h1 { font-size: 22px; margin: 0 0 6px; }
-  p { margin: 0 0 20px; color: var(--quiet); line-height: 1.5; }
-  label.field { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
-  input[type=email], input[type=text] { width: 100%; font: inherit; padding: 11px 12px; border: 1px solid var(--line);
-          border-radius: 10px; background: #fff; color: var(--ink); }
-  input:focus { outline: 2px solid color-mix(in srgb, var(--accent) 40%, transparent); border-color: var(--accent); }
-  .check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--quiet); margin: 14px 0 20px; line-height: 1.4; }
-  .check input { margin-top: 2px; }
-  button { font: inherit; font-weight: 600; border: 0; border-radius: 10px; padding: 11px 16px; cursor: pointer; }
-  button.primary { width: 100%; background: var(--accent); color: var(--accent-ink); }
-  button.secondary { background: transparent; color: var(--quiet); border: 1px solid var(--line); }
-  button:disabled { opacity: .6; cursor: default; }
-  .msg { font-size: 14px; margin-top: 12px; min-height: 1.4em; }
-  .msg.bad { color: var(--bad); } .msg.ok { color: var(--ok); }
-  .row { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); font-size: 14px; }
-  .row:first-of-type { border-top: 0; }
-  .badge { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #eef0f3; color: var(--quiet); }
-  .badge.pro { background: color-mix(in srgb, var(--pro) 16%, #fff); color: var(--pro); }
-  .redeem { display: flex; gap: 8px; margin-top: 6px; }
-  .redeem input { text-transform: uppercase; letter-spacing: .06em; }
-  .redeem button { background: var(--ink); color: #fff; white-space: nowrap; }
-  .section { margin-top: 20px; }
-  .foot { margin-top: 24px; display: flex; justify-content: flex-end; }
-  [hidden] { display: none !important; }
-</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<main class="card">
-  <div class="brand">
-    <span class="brand-mark"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></span>
-    Growth and Goals
-  </div>
 
-  <!-- Not configured yet -->
-  <section id="v-setup" hidden>
+<!-- Not configured yet -->
+<div id="v-setup" class="center" hidden>
+  <section class="solo">
+    <div class="brand"><span class="brand-mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></span>Growth and Goals</div>
     <h1>Almost there</h1>
-    <p>Add your Supabase project URL and anon key to <code>docs/config.js</code>, then reload this page.</p>
+    <p class="sub">Add your Supabase project URL and key to <code>docs/config.js</code>, then reload this page.</p>
   </section>
+</div>
 
-  <!-- Signed out -->
-  <section id="v-signin" hidden>
+<!-- Signed out -->
+<div id="v-signin" class="center" hidden>
+  <section class="solo">
+    <div class="brand"><span class="brand-mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></span>Growth and Goals</div>
     <h1>Sign in</h1>
-    <p>Enter your email and we'll send you a login link. No password needed.</p>
+    <p class="sub">Enter your email and we'll send you a login link. No password needed.</p>
     <form id="f-signin">
       <label class="field" for="email">Email</label>
-      <input id="email" type="email" autocomplete="email" required placeholder="you@example.com">
-      <label class="check"><input id="optin" type="checkbox"> Send me product updates and tips (optional)</label>
-      <button class="primary" type="submit">Email me a login link</button>
+      <input class="inp" id="email" type="email" autocomplete="email" required placeholder="you@example.com">
+      <label class="check" style="margin: 14px 0 20px"><input id="optin" type="checkbox"> Send me product updates and tips (optional)</label>
+      <button class="btn primary" style="width: 100%" type="submit">Email me a login link</button>
       <div id="m-signin" class="msg" role="status"></div>
     </form>
   </section>
+</div>
 
-  <!-- Link sent -->
-  <section id="v-sent" hidden>
+<!-- Link sent -->
+<div id="v-sent" class="center" hidden>
+  <section class="solo">
+    <div class="brand"><span class="brand-mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></span>Growth and Goals</div>
     <h1>Check your email</h1>
-    <p>We sent a login link to <strong id="sent-to"></strong>. Open it on this device to sign in.</p>
-    <button class="secondary" id="b-back" type="button">Use a different email</button>
+    <p class="sub">We sent a login link to <strong id="sent-to"></strong>. Open it on this device to sign in.</p>
+    <button class="btn" id="b-back" type="button">Use a different email</button>
   </section>
+</div>
 
-  <!-- Signed in -->
-  <section id="v-account" hidden>
-    <h1>Your account</h1>
-    <p>You're signed in. The tracker itself comes next.</p>
-    <div class="row"><span>Email</span><strong id="a-email"></strong></div>
-    <div class="row"><span>Plan</span><span id="a-plan" class="badge">Free</span></div>
+<!-- One-off messages (delete confirmation, errors) -->
+<div id="v-message" class="center" hidden>
+  <section class="solo" id="message-box"></section>
+</div>
 
-    <div class="section" id="redeem-box">
-      <label class="field" for="code">Have a Pro code?</label>
-      <form class="redeem" id="f-redeem">
-        <input id="code" type="text" autocomplete="off" spellcheck="false" placeholder="PRO-XXXX-XXXX" required>
-        <button type="submit">Redeem</button>
-      </form>
-    </div>
-    <div id="m-redeem" class="msg" role="status"></div>
+<!-- The app -->
+<div id="v-app" hidden>
+  <header class="top"><div class="wrap top-in" id="top"></div></header>
+  <main id="main"></main>
+</div>
 
-    <div class="foot"><button class="secondary" id="b-signout" type="button">Sign out</button></div>
-  </section>
-</main>
+<div id="toast" class="toast" role="status" hidden></div>
 
 <script src="config.js"></script>
-<script type="module">
-  const cfg = window.CT_CONFIG || {};
-  const $ = id => document.getElementById(id);
-  const views = ['v-setup', 'v-signin', 'v-sent', 'v-account'];
-  const show = id => views.forEach(v => { $(v).hidden = v !== id; });
-
-  if (!cfg.supabaseUrl || !cfg.supabaseAnonKey) {
-    show('v-setup');
-  } else {
-    const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
-    const sb = createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
-
-    async function renderAccount(session) {
-      $('a-email').textContent = session.user.email;
-      const { data, error } = await sb.from('profiles').select('is_pro').single();
-      const pro = !error && data?.is_pro;
-      $('a-plan').textContent = pro ? 'Pro' : 'Free';
-      $('a-plan').classList.toggle('pro', pro);
-      $('redeem-box').hidden = pro;
-      show('v-account');
-    }
-
-    sb.auth.onAuthStateChange((_event, session) => {
-      // Run outside the callback, as supabase-js recommends.
-      setTimeout(() => session ? renderAccount(session) : show('v-signin'), 0);
-    });
-
-    $('f-signin').addEventListener('submit', async e => {
-      e.preventDefault();
-      const btn = e.submitter; btn.disabled = true;
-      $('m-signin').className = 'msg'; $('m-signin').textContent = 'Sending…';
-      const email = $('email').value.trim();
-      const { error } = await sb.auth.signInWithOtp({
-        email,
-        options: {
-          emailRedirectTo: location.origin + location.pathname,
-          data: { marketing_opt_in: $('optin').checked },
-        },
-      });
-      btn.disabled = false;
-      if (error) {
-        $('m-signin').className = 'msg bad';
-        $('m-signin').textContent = error.status === 429
-          ? 'Too many requests. Please wait a minute and try again.'
-          : 'Something went wrong sending the link. Please try again.';
-        return;
-      }
-      $('m-signin').textContent = '';
-      $('sent-to').textContent = email;
-      show('v-sent');
-    });
-
-    $('b-back').addEventListener('click', () => show('v-signin'));
-
-    $('f-redeem').addEventListener('submit', async e => {
-      e.preventDefault();
-      const btn = e.submitter; btn.disabled = true;
-      const { data, error } = await sb.rpc('redeem_pro_code', { p_code: $('code').value });
-      btn.disabled = false;
-      const m = $('m-redeem');
-      const text = {
-        ok: ['ok', 'Pro is unlocked. Enjoy!'],
-        already_pro: ['ok', 'You already have Pro.'],
-        invalid_code: ['bad', "That code isn't valid or has already been used."],
-        too_many_attempts: ['bad', 'Too many tries. Please wait an hour and try again.'],
-      }[error ? '' : data] || ['bad', 'Something went wrong. Please try again.'];
-      m.className = 'msg ' + text[0]; m.textContent = text[1];
-      if (data === 'ok' || data === 'already_pro') {
-        const { data: { session } } = await sb.auth.getSession();
-        if (session) await renderAccount(session);
-      }
-    });
-
-    $('b-signout').addEventListener('click', () => sb.auth.signOut());
-  }
-</script>
+<script type="module" src="app.js"></script>
 </body>
 </html>

@@ -1,13 +1,16 @@
 # Growth and Goals
 
-A tracker where creators log their monthly platform stats and income by hand and fund their goals with after-tax money. Free to use, with a one-time $19 Pro upgrade or a Pro code.
+A tracker where creators log their monthly platform stats and income by hand and fund their goals with after-tax money. Free to use, with a one-time $29 Pro upgrade or a Pro code.
 
-## What's here (Phase 2: Foundation)
+## What's here
 
 | Path | What it is |
 |---|---|
 | `supabase/migrations/0001_foundation.sql` | All tables, security rules, free-plan limits, Pro codes, delete account |
 | `docs/` | The website (served by GitHub Pages at track.tommyspijkers.com). `docs/index.html` is the sign-in page: login link by email, account status, Pro code box |
+| `docs/app.js`, `docs/styles.css` | The app: setup, dashboard, log a month, goals, settings |
+| `supabase/migrations/0002_delete_by_email.sql` | Account deletion only after an emailed link is clicked |
+| `tests/ui/` | Click through the app with a stand-in database: run `tests/ui/build.sh`, then open `tests/ui/index.html` through a local server |
 | `docs/config.js` | Your Supabase URL and anon key go here |
 | `tests/schema.test.mjs` | 14 checks of the database rules, run in a local Postgres (`npm install`, then `npm test`) |
 
@@ -18,7 +21,7 @@ These need your own accounts, so they're done by you. Each takes a few minutes.
 ### 1. Create the Supabase project
 
 1. Sign up at [supabase.com](https://supabase.com) and create a new project (free plan). Pick the region closest to most of your audience.
-2. Open **SQL Editor**, paste in all of `supabase/migrations/0001_foundation.sql` and click **Run**.
+2. Open **SQL Editor**, paste in all of `supabase/migrations/0001_foundation.sql` and click **Run**. Then do the same with `0002_delete_by_email.sql`.
 3. Open **Project Settings → API**. Copy the **Project URL** and the **anon public** key into `docs/config.js`. (The anon key is safe to publish; the security rules protect the data. Never put the `service_role` key in the page.)
 4. Open **Authentication → URL Configuration**:
    - **Site URL:** where the app lives. For testing: `http://localhost:8765/creator-tracker/docs/index.html`
@@ -74,5 +77,5 @@ order by r.redeemed_at desc;
 ## Not built yet
 
 - Adding opted-in users to a Resend marketing audience (needs a small server function)
-- The tracker itself: setup steps, monthly entry, dashboard, goals (Phase 3)
-- $19 payment and charts (Phase 4)
+- Goal pictures (Pro)
+- The $29 payment (Pro can be unlocked with a code for now)

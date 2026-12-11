@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 
 const db = new PGlite();
 const migration = readFileSync(new URL('../supabase/migrations/0001_foundation.sql', import.meta.url), 'utf8');
+const migration2 = readFileSync(new URL('../supabase/migrations/0002_delete_by_email.sql', import.meta.url), 'utf8');
 
 // Minimal stand-in for what Supabase provides.
 await db.exec(`
@@ -17,11 +18,14 @@ await db.exec(`
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema auth, public to anon, authenticated;
-  grant execute on function auth.uid() to anon, authenticated;
+  create function auth.jwt() returns jsonb language sql stable as
+    $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
+  grant execute on function auth.uid(), auth.jwt() to anon, authenticated;
   -- Supabase's default: new tables are fully granted to these roles.
   alter default privileges in schema public grant all on tables to anon, authenticated;
 `);
 await db.exec(migration);
+await db.exec(migration2);
 
 const A = '11111111-1111-1111-1111-111111111111';
 const B = '22222222-2222-2222-2222-222222222222';
@@ -29,10 +33,12 @@ await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($
 await db.query(`insert into auth.users (id, email) values ($1, 'b@test.dev')`, [B]);
 
 // Run statements as a signed-in user, inside a transaction that is kept.
-async function as(uid, sql, params = []) {
+// signedInAt: when this session signed in by email link (unix seconds).
+async function as(uid, sql, params = [], signedInAt = 0) {
   await db.exec('begin');
   try {
-    await db.exec(`set local role authenticated; select set_config('request.jwt.claim.sub', '${uid}', true);`);
+    const claims = JSON.stringify({ sub: uid, amr: [{ method: 'otp', timestamp: signedInAt }] });
+    await db.exec(`set local role authenticated; select set_config('request.jwt.claim.sub', '${uid}', true); select set_config('request.jwt.claims', '${claims}', true);`);
     const r = await db.query(sql, params);
     await db.exec('commit');
     return r.rows;
@@ -158,8 +164,21 @@ await test('signed-out visitors can do nothing', async () => {
   await db.exec('rollback');
 });
 
+await test('delete needs a request first, then a sign-in from the emailed link', async () => {
+  const now = Math.floor(Date.now() / 1000);
+  // No request yet: refused, even with a fresh sign-in.
+  await rejects(as(A, 'select public.delete_my_account()', [], now + 5), /delete_not_requested/);
+  await as(A, 'select public.request_account_deletion()');
+  // Same old session (signed in before the request): refused.
+  await rejects(as(A, 'select public.delete_my_account()', [], now - 3600), /delete_link_not_used/);
+  // Another user can't delete A.
+  await rejects(as(B, 'select public.delete_my_account()', [], now + 5), /delete_not_requested/);
+  const n = (await db.query('select count(*)::int as n from profiles where id = $1', [A])).rows[0].n;
+  assert.equal(n, 1);
+});
+
 await test('deleting an account removes all of its data', async () => {
-  await as(A, 'select public.delete_my_account()');
+  await as(A, 'select public.delete_my_account()', [], Math.floor(Date.now() / 1000) + 5);
   for (const t of ['profiles', 'platforms', 'streams', 'goals', 'months', 'stream_income']) {
     const n = (await db.query(`select count(*)::int as n from ${t} where ${t === 'profiles' ? 'id' : 'user_id'} = $1`, [A])).rows[0].n;
     assert.equal(n, 0, t);

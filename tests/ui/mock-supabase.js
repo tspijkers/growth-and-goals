@@ -1,0 +1,71 @@
+// A tiny in-browser stand-in for supabase-js, for clicking through the UI
+// without a real database. Not used by the live site.
+const uid = 'u1';
+const db = {
+  profiles: [{ id: uid, email: 'you@example.com', currency: 'USD', tax_rate: 30, is_pro: false, marketing_opt_in: false, created_at: '2026-01-01' }],
+  platforms: [], streams: [], goals: [], months: [], platform_stats: [], stream_income: [],
+};
+window.__db = db;
+let n = 0;
+const id = () => `id${++n}`;
+const now = () => new Date(Date.now() + n).toISOString();
+
+class Q {
+  constructor(t) { this.t = t; this.f = []; this.op = 'select'; this.ord = []; this.one = false; this.ret = false; }
+  select() { if (this.op !== 'select') this.ret = true; return this; }
+  order(c, o = {}) { this.ord.push([c, o.ascending !== false]); return this; }
+  eq(c, v) { this.f.push([c, v]); return this; }
+  single() { this.one = true; return this; }
+  insert(rows) { this.op = 'insert'; this.rows = [].concat(rows); return this; }
+  update(p) { this.op = 'update'; this.patch = p; return this; }
+  upsert(rows, o) { this.op = 'upsert'; this.rows = [].concat(rows); this.conf = o.onConflict.split(','); return this; }
+  delete() { this.op = 'delete'; return this; }
+  match(r) { return this.f.every(([c, v]) => r[c] === v); }
+  run() {
+    const T = db[this.t];
+    let out = [];
+    if (this.op === 'insert') {
+      out = this.rows.map((r) => ({ id: id(), user_id: uid, created_at: now(), sort_order: 0, ...r }));
+      T.push(...out);
+    } else if (this.op === 'upsert') {
+      for (const r of this.rows) {
+        const hit = T.find((x) => this.conf.every((c) => x[c] === r[c]));
+        if (hit) { Object.assign(hit, r); out.push(hit); } else { const x = { id: id(), created_at: now(), ...r }; T.push(x); out.push(x); }
+      }
+    } else if (this.op === 'update') {
+      out = T.filter((r) => this.match(r)); out.forEach((r) => Object.assign(r, this.patch));
+    } else if (this.op === 'delete') {
+      const gone = T.filter((r) => this.match(r));
+      db[this.t] = T.filter((r) => !this.match(r));
+      // cascades
+      for (const g of gone) {
+        if (this.t === 'months') { db.platform_stats = db.platform_stats.filter((s) => s.month_id !== g.id); db.stream_income = db.stream_income.filter((s) => s.month_id !== g.id); }
+        if (this.t === 'platforms') db.platform_stats = db.platform_stats.filter((s) => s.platform_id !== g.id);
+        if (this.t === 'streams') db.stream_income = db.stream_income.filter((s) => s.stream_id !== g.id);
+      }
+    } else {
+      out = T.filter((r) => this.match(r)).map((r) => ({ ...r }));
+      for (const [c, asc] of [...this.ord].reverse()) out.sort((a, b) => (a[c] > b[c] ? 1 : a[c] < b[c] ? -1 : 0) * (asc ? 1 : -1));
+    }
+    const data = this.one ? out[0] ?? null : (this.op === 'select' || this.ret ? out.map((r) => ({ ...r })) : null);
+    return { data, error: null };
+  }
+  then(res, rej) { try { res(this.run()); } catch (e) { rej(e); } }
+}
+
+let listener;
+const session = { user: { id: uid, email: 'you@example.com' } };
+export function createClient() {
+  return {
+    from: (t) => new Q(t),
+    rpc: async (name) => {
+      if (name === 'redeem_pro_code') { db.profiles[0].is_pro = true; return { data: 'ok', error: null }; }
+      return { data: null, error: null };
+    },
+    auth: {
+      onAuthStateChange(cb) { listener = cb; setTimeout(() => cb('SIGNED_IN', session), 0); return { data: { subscription: { unsubscribe() {} } } }; },
+      signInWithOtp: async () => ({ error: null }),
+      signOut: async () => { listener('SIGNED_OUT', null); return { error: null }; },
+    },
+  };
+}

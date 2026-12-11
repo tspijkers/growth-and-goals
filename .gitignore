@@ -1,2 +1,4 @@
 node_modules/
 .DS_Store
+tests/ui/index.html
+tests/ui/app.mock.js

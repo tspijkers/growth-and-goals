@@ -110,7 +110,7 @@ create table public.stream_income (
   foreign key (stream_id, user_id) references public.streams (id, user_id) on delete cascade
 );
 
--- $19 purchases, written only by the payment webhook (Phase 4).
+-- $29 purchases, written only by the payment webhook (Phase 4).
 create table public.payments (
   id       uuid primary key default gen_random_uuid(),
   user_id  uuid not null references public.profiles (id) on delete cascade,

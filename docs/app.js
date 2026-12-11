@@ -153,7 +153,7 @@ function route() {
   let r = name || 'dashboard';
   if (needsSetup) r = 'setup';
   else if (r === 'setup') r = 'dashboard';
-  const views = { setup: viewSetup, dashboard: viewDashboard, log: viewLog, goals: viewGoals, settings: viewSettings, feedback: viewFeedback };
+  const views = { setup: viewSetup, dashboard: viewDashboard, log: viewLog, goals: viewGoals, settings: viewSettings, feedback: viewFeedback, share: viewShare };
   (views[r] || viewDashboard)(params);
   $('v-app').querySelector('.top').hidden = r === 'setup';
   if (r !== 'setup') renderTop(r);
@@ -345,7 +345,7 @@ function viewDashboard() {
   main(`<div class="wrap page">
   <div class="page-head">
     <div><h1>Dashboard</h1><p class="sub" style="margin-top:6px;font-size:15px">${empty ? 'No months logged yet' : `Last month logged: ${monthName(last.key)}`}</p></div>
-    <a class="btn primary" href="#/log?m=${nextKey}">+ Log a month</a>
+    <div class="btns">${empty ? '' : '<a class="btn" href="#/share">Share my progress</a>'}<a class="btn primary" href="#/log?m=${nextKey}">+ Log a month</a></div>
   </div>
 
   ${empty ? `<section class="card pad" style="align-items:flex-start"><h2>Log your first month</h2><p class="sub">Enter last month's followers, views, posts and income. Your dashboard and goal fill in from there.</p><a class="btn primary" href="#/log?m=${nextKey}">Log ${monthName(nextKey)}</a></section>` : ''}
@@ -355,8 +355,7 @@ function viewDashboard() {
       ${S.platforms.length > 1 ? `<div style="display:flex;align-items:center;gap:8px"><label for="plat-sort" class="sub">Sort by</label><select class="inp" id="plat-sort" data-act="plat-sort" style="width:auto;padding:6px 10px">${PLAT_SORTS.map(([v, t]) => `<option value="${v}" ${v === (S.ui.platSort || '') ? 'selected' : ''}>${t}</option>`).join('')}</select></div>` : ''}
       <a href="#/settings" style="font-size:14px;font-weight:600">+ Add another platform</a></div></div>
     ${(() => {
-      const tot = (r, k) => (r && S.platforms.some((p) => r.byPlatform[p.id]?.[k] != null) ? S.platforms.reduce((n, p) => n + Number(r.byPlatform[p.id]?.[k] || 0), 0) : null);
-      const T = (r) => (r ? { followers: tot(r, 'followers'), views: tot(r, 'views'), posts: tot(r, 'posts') } : null);
+      const T = (r) => (r ? { followers: platformTotal(r, 'followers'), views: platformTotal(r, 'views'), posts: platformTotal(r, 'posts') } : null);
       return rowCard({ name: 'Total Reach', sub: `All ${S.platforms.length} platform${S.platforms.length === 1 ? '' : 's'}` }, platformCells(T(last), T(prev)), 'combined');
     })()}
     ${sortBy(S.platforms, S.ui.platSort, (p, k) => last?.byPlatform[p.id]?.[k], (p, k) => prev?.byPlatform[p.id]?.[k], (p) => `${platformLabel(p.platform)} ${p.account_name}`)
@@ -531,6 +530,248 @@ function chartLocked() {
       <a class="btn dark" href="#/settings">Get Pro · $29 once</a>
     </div></div>
   </div>`;
+}
+
+// ---------------------------------------------------------------------------
+// Share card: a picture of one month to post (download or share)
+// ---------------------------------------------------------------------------
+const SITE = 'track.tommyspijkers.com';
+const SHARE_SIZES = { post: [1080, 1350, 'Post (4:5)'], story: [1080, 1920, 'Story (9:16)'] };
+const SHARE_PARTS = [['income', 'Income'], ['followers', 'Followers'], ['views', 'Views'], ['goal', 'Goal']];
+
+// Sum of one stat over all platforms, or null when none was logged.
+const platformTotal = (r, k) => (r && S.platforms.some((p) => r.byPlatform[p.id]?.[k] != null) ? S.platforms.reduce((n, p) => n + Number(r.byPlatform[p.id]?.[k] || 0), 0) : null);
+
+function shareOptions(rows) {
+  const o = (S.ui.share ||= { size: 'post', show: { income: true, followers: true, views: true, goal: true }, hide: false, brand: true });
+  if (!rows.some((r) => r.key === o.month)) o.month = rows[0]?.key;
+  if (!isPro()) o.brand = true;
+  return o;
+}
+
+function viewShare() {
+  const all = monthRows();
+  const rows = isPro() ? all : all.slice(0, FREE.months);
+  const back = '<div><a class="btn" href="#/">← Back to dashboard</a></div>';
+  if (!rows.length) {
+    return main(`<div class="wrap narrow page">${back}<section class="card pad" style="align-items:flex-start"><h1>Share your progress</h1><p class="sub">Log your first month, then come back here to make a picture of it.</p><a class="btn primary" href="#/log">Log a month</a></section></div>`);
+  }
+  const o = shareOptions(rows);
+  const pro = isPro();
+  const box = (name, label, checked, extra = '') => `<label class="check" style="color:var(--ink)"><input type="checkbox" data-act="share-opt" name="${name}" ${checked ? 'checked' : ''} ${extra}> ${label}</label>`;
+  main(`<div class="wrap page">
+    ${back}
+    <div><h1>Share your progress</h1><p class="sub" style="margin-top:6px;font-size:15px">Make a picture of your month for Instagram, TikTok or anywhere else.</p></div>
+    <div class="split">
+      <div class="card pad share-preview"><canvas id="share-canvas" aria-label="Preview of your share picture"></canvas></div>
+      <aside class="card pad" data-form="share">
+        <div><label class="field" for="share-month">Month</label>
+          <select class="inp" id="share-month" name="month" data-act="share-opt">${rows.map((r) => `<option value="${r.key}" ${r.key === o.month ? 'selected' : ''}>${monthName(r.key)}</option>`).join('')}</select></div>
+        <fieldset style="border:0;margin:0;padding:0"><legend class="field" style="font-size:13px;font-weight:600;margin-bottom:8px">Size</legend>
+          <div class="chips">${Object.entries(SHARE_SIZES).map(([k, [, , t]]) => `<label class="chip-radio"><input type="radio" name="size" value="${k}" data-act="share-opt" ${k === o.size ? 'checked' : ''}><span class="chip">${t}</span></label>`).join('')}</div></fieldset>
+        <fieldset style="border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:8px"><legend class="field" style="font-size:13px;font-weight:600;margin-bottom:8px">Show</legend>
+          ${SHARE_PARTS.map(([k, t]) => box(`show:${k}`, t, o.show[k])).join('')}</fieldset>
+        <div style="height:1px;background:#eef0f3"></div>
+        ${box('hide', 'Hide money amounts (show percentages only)', o.hide)}
+        ${box('brand', 'Show the app name', o.brand, pro ? '' : 'disabled')}
+        ${pro ? '' : '<p class="sub small" style="margin-top:-6px">Pro can remove the app name from the picture.</p>'}
+        <p class="sub small" id="share-note"></p>
+        <div class="btns" style="flex-direction:column">
+          <button class="btn primary" type="button" data-act="share-download">Download picture</button>
+          <button class="btn" type="button" data-act="share-send" id="share-send" hidden>Share…</button>
+        </div>
+      </aside>
+    </div>
+  </div>`);
+  drawShare();
+}
+
+function readShareOptions() {
+  const box = document.querySelector('[data-form="share"]');
+  if (!box) return;
+  const o = S.ui.share;
+  const q = (sel) => box.querySelector(sel);
+  o.month = q('[name="month"]').value;
+  o.size = q('[name="size"]:checked')?.value || 'post';
+  for (const [k] of SHARE_PARTS) o.show[k] = q(`[name="show:${k}"]`).checked;
+  o.hide = q('[name="hide"]').checked;
+  o.brand = isPro() ? q('[name="brand"]').checked : true;
+}
+
+// Everything the picture needs for one month.
+function shareFacts(key) {
+  const rows = monthRows();
+  const i = rows.findIndex((r) => r.key === key);
+  const cur = rows[i];
+  const prev = rows[i + 1];
+  const facts = { cur, prev, stats: {} };
+  for (const k of ['followers', 'views']) {
+    const now = platformTotal(cur, k);
+    if (now != null) facts.stats[k] = { now, g: growth(now, platformTotal(prev, k)) };
+  }
+  const upTo = rows.slice(i);
+  if (isYearly()) {
+    const year = Number(key.slice(0, 4));
+    const target = Number(S.profile.yearly_target || 0);
+    const made = yearIncome(upTo, year);
+    if (target) facts.goal = { title: `${year} income goal`, name: `${money(made)} of ${money(target)}`, pct: Math.min(100, Math.round((made / target) * 100)), amounts: `${money(made)} of ${money(target)}`, yearly: true };
+  } else {
+    const g = goalProgress(upTo).open[0];
+    if (g) facts.goal = { title: 'Saving for', name: g.name, pct: g.pct, amounts: `${money(g.saved)} of ${money(g.price)}` };
+  }
+  return facts;
+}
+
+const SHARE_FONT = (w, px) => `${w} ${px}px Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif`;
+const LOGO_PATH = new Path2D('M3 17l6-6 4 4 8-8M14 7h7v7');
+
+// Largest font size (up to max) at which the text fits the width.
+function fitFont(c, text, weight, max, width) {
+  let px = max;
+  c.font = SHARE_FONT(weight, px);
+  while (px > 20 && c.measureText(text).width > width) { px -= 4; c.font = SHARE_FONT(weight, px); }
+  return px;
+}
+function roundBox(c, x, y, w, h, r, fill, stroke) {
+  c.beginPath();
+  if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h);
+  c.fillStyle = fill; c.fill();
+  if (stroke) { c.strokeStyle = stroke; c.lineWidth = 2; c.stroke(); }
+}
+const pctText = (p) => `${signOf(p)}${Math.abs(p) < 10 && p !== 0 ? Math.abs(p).toFixed(1) : int(Math.abs(p))}%`;
+
+let shareBlob = null;
+async function drawShare() {
+  const canvas = $('share-canvas');
+  if (!canvas) return;
+  const o = S.ui.share;
+  const [W, H] = SHARE_SIZES[o.size];
+  const f = shareFacts(o.month);
+  await Promise.all(['500', '600', '700'].map((w) => document.fonts?.load(SHARE_FONT(w, 40)).catch(() => {})));
+  canvas.width = W; canvas.height = H;
+  const c = canvas.getContext('2d');
+  const P = 80; const CW = W - 2 * P;
+  // Stories: the apps put their own buttons over the top and bottom, so keep clear of them.
+  const PT = o.size === 'story' ? 220 : P; const PB = o.size === 'story' ? 240 : P;
+  const INK = '#14171f'; const QUIET = '#5d6472'; const LINE = '#e3e6eb'; const OK = '#1f7a45'; const BAD = '#b3261e';
+  const bg = c.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#e6efff'); bg.addColorStop(1, '#f6f7f9');
+  c.fillStyle = bg; c.fillRect(0, 0, W, H);
+  c.textBaseline = 'alphabetic';
+
+  // Header
+  c.fillStyle = QUIET; c.font = SHARE_FONT(600, 30);
+  c.fillText('MY MONTH IN NUMBERS', P, PT + 30);
+  c.fillStyle = INK; fitFont(c, monthName(o.month), 700, 84, CW);
+  c.fillText(monthName(o.month), P, PT + 130);
+  const top = PT + 180;
+  const bottom = o.brand ? H - PB - 112 : H - PB;
+
+  // The blocks, stacked in the middle.
+  const blocks = [];
+  const tone = (n) => (n > 0 ? OK : n < 0 ? BAD : QUIET);
+  const cur = f.cur; const prev = f.prev;
+  const incomeG = prev ? growth(cur.total, prev.total) : null;
+  if (o.show.income && (!o.hide || incomeG?.p != null)) {
+    blocks.push({ h: 320, draw: (y) => {
+      roundBox(c, P, y, CW, 320, 32, '#ffffff', LINE);
+      c.fillStyle = QUIET; c.font = SHARE_FONT(500, 34);
+      c.fillText(o.hide ? `Income vs ${MONTHS[Number(prev.key.slice(5, 7)) - 1]}` : `Earned in ${MONTHS[Number(cur.key.slice(5, 7)) - 1]}`, P + 48, y + 74);
+      const big = o.hide ? pctText(incomeG.p) : money(cur.total);
+      c.fillStyle = o.hide ? tone(incomeG.p) : INK; fitFont(c, big, 700, 150, CW - 96);
+      c.fillText(big, P + 48, y + 222);
+      if (!o.hide && incomeG?.p != null) {
+        c.font = SHARE_FONT(600, 32);
+        const t = `${pctText(incomeG.p)} vs ${MONTHS[Number(prev.key.slice(5, 7)) - 1]}`;
+        const w = c.measureText(t).width + 40;
+        roundBox(c, P + 48, y + 248, w, 50, 25, incomeG.p >= 0 ? '#eef8f2' : '#fdecec');
+        c.fillStyle = tone(incomeG.p); c.fillText(t, P + 68, y + 284);
+      }
+    } });
+  }
+  const tiles = [['followers', 'Followers'], ['views', 'Views']].filter(([k]) => o.show[k] && f.stats[k]);
+  if (tiles.length) {
+    blocks.push({ h: 220, draw: (y) => {
+      const gap = 24; const tw = (CW - gap * (tiles.length - 1)) / tiles.length;
+      tiles.forEach(([k, label], i) => {
+        const x = P + i * (tw + gap); const s = f.stats[k];
+        roundBox(c, x, y, tw, 220, 32, '#ffffff', LINE);
+        c.fillStyle = QUIET; c.font = SHARE_FONT(500, 32); c.fillText(label, x + 40, y + 66);
+        c.fillStyle = INK; fitFont(c, int(s.now), 700, 88, tw - 80); c.fillText(int(s.now), x + 40, y + 152);
+        if (s.g && s.g.d !== 0) {
+          const t = s.g.p != null ? `${signOf(s.g.d)}${int(Math.abs(s.g.d))} (${pctText(s.g.p)})` : `${signOf(s.g.d)}${int(Math.abs(s.g.d))}`;
+          c.fillStyle = tone(s.g.d); fitFont(c, t, 600, 30, tw - 80); c.fillText(t, x + 40, y + 194);
+        }
+      });
+    } });
+  }
+  if (o.show.goal && f.goal) {
+    const g = f.goal;
+    blocks.push({ h: 250, draw: (y) => {
+      roundBox(c, P, y, CW, 250, 32, '#ffffff', LINE);
+      c.fillStyle = QUIET; c.font = SHARE_FONT(500, 32); c.fillText(g.title, P + 48, y + 66);
+      const name = g.yearly ? `${g.pct}% of the way there` : g.name;
+      c.fillStyle = INK; fitFont(c, name, 700, 56, CW - 96); c.fillText(name, P + 48, y + 132);
+      roundBox(c, P + 48, y + 156, CW - 96, 26, 13, '#eef0f3');
+      if (g.pct > 0) roundBox(c, P + 48, y + 156, Math.max(26, ((CW - 96) * g.pct) / 100), 26, 13, '#1f8a4c');
+      const line = g.yearly ? (o.hide ? '' : g.amounts) : `${g.pct}% there${o.hide ? '' : ` · ${g.amounts}`}`;
+      c.fillStyle = QUIET; fitFont(c, line, 600, 30, CW - 96); c.fillText(line, P + 48, y + 224);
+    } });
+  }
+  if (!blocks.length) {
+    c.fillStyle = QUIET; c.font = SHARE_FONT(500, 36); c.textAlign = 'center';
+    c.fillText('Pick something to show', W / 2, (top + bottom) / 2); c.textAlign = 'left';
+  }
+  const room = bottom - top;
+  const used = sum(blocks.map((b) => b.h));
+  const gap = blocks.length > 1 ? Math.min(48, Math.max(16, (room - used - 80) / (blocks.length - 1))) : 0;
+  let y = top + Math.max(0, (room - used - gap * (blocks.length - 1)) / 2);
+  for (const b of blocks) { b.draw(y); y += b.h + gap; }
+
+  // Footer: the app name and address.
+  if (o.brand) {
+    const fy = H - PB - 64;
+    roundBox(c, P, fy, 64, 64, 18, '#2f6fde');
+    c.save(); c.translate(P + 8, fy + 8); c.scale(2, 2);
+    c.strokeStyle = '#fff'; c.lineWidth = 2.4; c.lineCap = 'round'; c.lineJoin = 'round'; c.stroke(LOGO_PATH);
+    c.restore();
+    c.fillStyle = INK; c.font = SHARE_FONT(700, 32); c.fillText('Growth, Income & Goals', P + 88, fy + 28);
+    c.fillStyle = QUIET; c.font = SHARE_FONT(500, 28); c.fillText(SITE, P + 88, fy + 64);
+  }
+
+  // Notes under the options, and a file ready for sharing.
+  const notes = [];
+  if (o.show.income && o.hide && incomeG?.p == null) notes.push('Income growth needs the month before to be logged.');
+  if ((o.show.followers || o.show.views) && !tiles.length) notes.push('No followers or views logged for this month.');
+  if (o.show.goal && !f.goal) notes.push(isYearly() ? 'Set a yearly goal to show it.' : 'No open goal to show.');
+  const note = $('share-note'); if (note) note.textContent = notes.join(' ');
+  shareBlob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
+  const file = shareFile();
+  $('share-send').hidden = !(file && navigator.canShare?.({ files: [file] }));
+}
+
+function shareFile() {
+  return shareBlob ? new File([shareBlob], `my-${S.ui.share.month}-numbers.png`, { type: 'image/png' }) : null;
+}
+
+function downloadShare() {
+  const file = shareFile();
+  if (!file) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file);
+  a.download = file.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+async function sendShare() {
+  const file = shareFile();
+  if (!file) return;
+  try {
+    await navigator.share({ files: [file], text: `My ${monthName(S.ui.share.month)} numbers, tracked with Growth, Income & Goals: https://${SITE}` });
+  } catch (e) {
+    if (e?.name !== 'AbortError') toast('Sharing didn\'t work here. Use Download picture instead.', true);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -798,6 +1039,7 @@ function viewSettings(params) {
     ${head('Account', '')}
     <div>
       <div class="muted-row"><span>Email</span><strong>${esc(S.session.user.email)}</strong></div>
+      <div class="muted-row"><label for="remind" style="font-size:15px">Email me on the 1st of each month to log the month before</label><input id="remind" type="checkbox" data-act="reminders" style="width:20px;height:20px" ${S.profile.reminder_opt_in !== false ? 'checked' : ''}></div>
       <div class="muted-row"><label for="opt" style="font-size:15px">Send me product updates and tips</label><input id="opt" type="checkbox" data-act="optin" style="width:20px;height:20px" ${S.profile.marketing_opt_in ? 'checked' : ''}></div>
       <div class="muted-row"><span>Download all my data (CSV)</span><button class="btn" type="button" data-act="csv">Download</button></div>
       <div class="muted-row"><span>Sign out on this device</span><button class="btn" type="button" data-act="signout">Sign out</button></div>
@@ -953,6 +1195,23 @@ async function confirmDelete(btn) {
 }
 
 // ---------------------------------------------------------------------------
+// "Turn off reminders" link from the monthly email (works signed out)
+// ---------------------------------------------------------------------------
+async function turnOffReminders(token) {
+  const box = (title, text) => {
+    $('message-box').innerHTML = `<div class="brand"><span class="brand-mark">${ICON.logo}</span>Growth, Income &amp; Goals</div>
+      <h1>${title}</h1><p class="sub">${text}</p><a class="btn" href="${location.pathname}">Open Growth, Income &amp; Goals</a>`;
+    show('v-message');
+  };
+  box('One moment…', 'Turning off your monthly reminders.');
+  const { data, error } = await sb.rpc('unsubscribe_reminders', { p_token: token });
+  history.replaceState(null, '', location.pathname);
+  if (error) return box('That didn\'t work', 'Please try the link again in a minute, or turn reminders off in Settings.');
+  box(data === false ? 'Link not recognised' : 'Reminders are off',
+    data === false ? 'This link is out of date. You can turn reminders off in Settings.' : 'You won\'t get the monthly reminder email anymore. You can turn it back on any time in Settings.');
+}
+
+// ---------------------------------------------------------------------------
 // Events
 // ---------------------------------------------------------------------------
 async function busy(el, fn) {
@@ -1035,6 +1294,8 @@ document.addEventListener('click', (e) => {
       location.href = `${url}${url.includes('?') ? '&' : '?'}${q}`;
     },
     csv: downloadCsv,
+    'share-download': downloadShare,
+    'share-send': sendShare,
     signout: () => sb.auth.signOut(),
     'delete-request': () => busy(el, requestDelete),
     'delete-confirm': () => confirmDelete(el),
@@ -1054,8 +1315,15 @@ document.addEventListener('change', (e) => {
   if (act === 'stream-sort') { S.ui.streamSort = e.target.value; route(); }
   if (act === 'plat-sort') { S.ui.platSort = e.target.value; route(); }
   if (act === 'chart-kind') { S.ui.chart = e.target.value; route(); }
+  if (act === 'share-opt') { readShareOptions(); drawShare(); }
   if (act === 'platform-pick') { const o = document.querySelector('[data-other]'); o.hidden = e.target.value !== 'Other'; if (!o.hidden) $('pother').focus(); }
   if (act === 'plat-select') { const o = e.target.closest('.set-row').querySelector('[data-other]'); o.hidden = e.target.value !== 'Other'; if (!o.hidden) o.querySelector('input').focus(); }
+  if (act === 'reminders') busy(e.target, async () => {
+    const { error } = await sb.from('profiles').update({ reminder_opt_in: e.target.checked }).eq('id', S.session.user.id);
+    if (error) { e.target.checked = !e.target.checked; throw error; }
+    S.profile.reminder_opt_in = e.target.checked;
+    toast(e.target.checked ? 'You\'ll get a reminder on the 1st of each month.' : 'Monthly reminders are off.');
+  });
   if (act === 'optin') busy(e.target, async () => {
     const { error } = await sb.from('profiles').update({ marketing_opt_in: e.target.checked }).eq('id', S.session.user.id);
     if (error) throw error;
@@ -1133,6 +1401,8 @@ async function start() {
   if (!cfg.supabaseUrl || !cfg.supabaseAnonKey) return show('v-setup');
   sb = createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
   const confirmingDelete = new URLSearchParams(location.search).get('confirm') === 'delete';
+  const unsubscribe = new URLSearchParams(location.search).get('unsubscribe');
+  if (unsubscribe) return turnOffReminders(unsubscribe);
 
   sb.auth.onAuthStateChange((_event, session) => {
     setTimeout(async () => {

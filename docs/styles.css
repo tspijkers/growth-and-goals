@@ -218,3 +218,7 @@ textarea.inp { line-height: 1.5; }
 .plan ul, .facts { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; font-size: 14px; line-height: 1.45; color: var(--quiet); }
 .facts { padding-left: 18px; }
 .facts strong { color: var(--ink); }
+
+/* Share picture */
+.share-preview { align-items: center; justify-content: center; background: var(--soft); flex: 999 1 420px; }
+.share-preview canvas { width: 100%; max-width: 420px; height: auto; border-radius: 14px; box-shadow: 0 12px 32px -16px rgba(0,0,0,.3); }

@@ -10,6 +10,9 @@ A tracker where creators log their monthly platform stats and income by hand and
 | `docs/` | The website (served by GitHub Pages at track.tommyspijkers.com). `docs/index.html` is the sign-in page: login link by email, account status, Pro code box |
 | `docs/app.js`, `docs/styles.css` | The app: setup, dashboard, log a month, goals, settings |
 | `supabase/migrations/0005_payments.sql` | Pro purchases and refunds from Stripe |
+| `supabase/migrations/0006_reminders.sql` | Monthly reminder email: on/off per user, who is due, unsubscribe link |
+| `supabase/functions/reminders/index.ts` | Sends the reminder on the 1st to everyone who hasn't logged last month. Turn off "Verify JWT"; secrets `RESEND_API_KEY`, `CRON_SECRET` |
+| `supabase/reminders-schedule.sql` | Schedules the reminder for the 1st of each month, plus a one-off test email |
 | `supabase/functions/stripe-webhook/index.ts` | Turns on Pro after a paid Stripe checkout; off after a full refund |
 | `supabase/migrations/0004_posts.sql` | Posts published per platform each month |
 | `supabase/migrations/0003_goal_modes.sql` | Yearly income goal, and undoing an achieved goal |
@@ -18,7 +21,7 @@ A tracker where creators log their monthly platform stats and income by hand and
 | `supabase/functions/feedback/index.ts` | Emails feature requests from the app to you through Resend. Deploy it in Supabase (Edge Functions), name it `feedback`, turn off "Verify JWT" (it checks the login itself), and set the secrets `RESEND_API_KEY` and `FEEDBACK_TO` |
 | `scripts/bump-version.sh` | Run before each publish: tags the style and code files with a new version so browsers don't show a stale mix |
 | `docs/config.js` | Your Supabase URL and anon key go here |
-| `tests/schema.test.mjs` | 14 checks of the database rules, run in a local Postgres (`npm install`, then `npm test`) |
+| `tests/schema.test.mjs` | 21 checks of the database rules, run in a local Postgres (`npm install`, then `npm test`) |
 
 ## Setup: steps only you can do
 

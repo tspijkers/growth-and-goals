@@ -11,6 +11,7 @@ const migration2 = readFileSync(new URL('../supabase/migrations/0002_delete_by_e
 const migration3 = readFileSync(new URL('../supabase/migrations/0003_goal_modes.sql', import.meta.url), 'utf8');
 const migration4 = readFileSync(new URL('../supabase/migrations/0004_posts.sql', import.meta.url), 'utf8');
 const migration5 = readFileSync(new URL('../supabase/migrations/0005_payments.sql', import.meta.url), 'utf8');
+const migration6 = readFileSync(new URL('../supabase/migrations/0006_reminders.sql', import.meta.url), 'utf8');
 
 // Minimal stand-in for what Supabase provides.
 await db.exec(`
@@ -33,6 +34,7 @@ await db.exec(migration2);
 await db.exec(migration3);
 await db.exec(migration4);
 await db.exec(migration5);
+await db.exec(migration6);
 
 const A = '11111111-1111-1111-1111-111111111111';
 const B = '22222222-2222-2222-2222-222222222222';
@@ -217,6 +219,40 @@ await test('payments: a paid order turns on Pro once; a refund turns it off', as
   await svc(`select public.refund_payment('order-3') as r`);
   [p] = await as(D, 'select is_pro, pro_source from profiles');
   assert.deepEqual(p, { is_pro: true, pro_source: 'code' });
+});
+
+await test('reminders: only set-up users who have not logged the month, once', async () => {
+  const E = '66666666-6666-6666-6666-666666666666';
+  const F = '77777777-7777-7777-7777-777777777777';
+  await db.query(`insert into auth.users (id, email) values ($1, 'e@test.dev'), ($2, 'f@test.dev')`, [E, F]);
+  const svc = async (sql, params) => { await db.exec('begin; set local role service_role;'); try { const r = (await db.query(sql, params)).rows; await db.exec('commit'); return r; } catch (e) { await db.exec('rollback'); throw e; } };
+  const who = async () => (await svc(`select email from public.reminder_recipients('2027-01-01')`)).map((r) => r.email);
+  // F never finished setup, so only E is reminded.
+  await as(E, `insert into streams (name) values ('Ads')`);
+  assert.ok((await who()).includes('e@test.dev'));
+  assert.ok(!(await who()).includes('f@test.dev'));
+  // Once sent, not again for the same month; next month it's due again.
+  await svc(`select public.mark_reminded($1::uuid[], '2027-01-01')`, [`{${E}}`]);
+  assert.ok(!(await who()).includes('e@test.dev'));
+  assert.ok((await svc(`select email from public.reminder_recipients('2027-02-01')`)).some((r) => r.email === 'e@test.dev'));
+  // Logged the month already: no reminder.
+  await as(E, `insert into months (month) values ('2027-02-01')`);
+  assert.ok(!(await svc(`select email from public.reminder_recipients('2027-02-01')`)).some((r) => r.email === 'e@test.dev'));
+  // Users can switch reminders off themselves, but not mark themselves reminded.
+  await as(E, 'update profiles set reminder_opt_in = false');
+  assert.ok(!(await svc(`select email from public.reminder_recipients('2027-03-01')`)).some((r) => r.email === 'e@test.dev'));
+  await as(E, 'update profiles set reminder_opt_in = true');
+  await rejects(as(E, `update profiles set reminded_for = '2027-03-01'`), /permission denied/);
+  await rejects(as(E, `select * from public.reminder_recipients('2027-03-01')`), /permission denied/);
+  await rejects(as(E, `select public.mark_reminded(array[]::uuid[], '2027-03-01')`), /permission denied/);
+  // The unsubscribe link works signed out, with the right token only.
+  const [{ reminder_token: tok }] = await as(E, 'select reminder_token from profiles');
+  await db.exec('begin; set local role anon;');
+  assert.equal((await db.query(`select public.unsubscribe_reminders('not-a-token') as r`)).rows[0].r, false);
+  assert.equal((await db.query(`select public.unsubscribe_reminders($1) as r`, [tok])).rows[0].r, true);
+  await db.exec('commit');
+  const [{ reminder_opt_in: on }] = await as(E, 'select reminder_opt_in from profiles');
+  assert.equal(on, false);
 });
 
 await test('signed-out visitors can do nothing', async () => {

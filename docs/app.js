@@ -97,9 +97,43 @@ async function loadAll() {
     profile: profile.data, platforms: platforms.data, streams: streams.data, goals: goals.data,
     months: months.data, stats: stats.data, income: income.data,
   });
+  await loadPictures();
   // Brand deals load on their own, so the rest of the app still works if that table isn't there yet.
   const deals = await sb.from('deals').select('*').order('created_at');
   S.deals = deals.error ? [] : deals.data;
+}
+
+// Goal pictures (Pro) are private files; the app shows them through links that last 12 hours.
+const PICS = 'goal-pictures';
+async function loadPictures() {
+  const old = S.pics || {};
+  S.pics = {};
+  const paths = S.goals.map((g) => g.image_path).filter(Boolean);
+  const need = paths.filter((p) => !old[p]);
+  for (const p of paths) if (old[p]) S.pics[p] = old[p];
+  if (!need.length) return;
+  const r = await sb.storage.from(PICS).createSignedUrls(need, 60 * 60 * 12);
+  if (!r.error) for (const x of r.data || []) if (x.signedUrl) S.pics[x.path] = x.signedUrl;
+}
+const goalPic = (g) => (g?.image_path && S.pics?.[g.image_path] ? `<img src="${esc(S.pics[g.image_path])}" alt="${esc(g.name)}">` : '');
+
+// Phone photos are big: shrink to at most 1200px and save as JPEG.
+async function shrinkImage(file, max = 1200) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const sc = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(img.naturalWidth * sc); cv.height = Math.round(img.naturalHeight * sc);
+    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+    const blob = await new Promise((res) => cv.toBlob(res, 'image/jpeg', 0.85));
+    if (!blob) throw new Error('bad_image');
+    return blob;
+  } catch {
+    throw new Error("That picture couldn't be opened. Try a JPG or PNG.");
+  } finally { URL.revokeObjectURL(url); }
 }
 
 const isPro = () => !!S.profile?.is_pro;
@@ -462,7 +496,7 @@ function yearlyCard(rows, year = thisYear(), compact = false) {
 
 function goalCard(g, withActions = false, index = 0, count = 1) {
   return `<div class="card" style="display:flex;flex-wrap:wrap;gap:24px;align-items:center">
-    <div class="goal-pic ${withActions ? 'sm' : ''}">${ICON.goal}${isPro() ? '' : '<div style="margin-top:6px">Pictures with Pro</div>'}</div>
+    ${goalPic(g) ? `<div class="goal-pic has-img ${withActions ? 'sm' : ''}">${goalPic(g)}</div>` : `<div class="goal-pic ${withActions ? 'sm' : ''}">${ICON.goal}${isPro() ? (withActions ? `<button class="link-btn" type="button" data-act="edit" data-id="goal:${g.id}">Add a picture</button>` : '') : '<div style="margin-top:6px">Pictures with Pro</div>'}</div>`}
     <div style="flex:1 1 300px;display:flex;flex-direction:column;gap:10px">
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
         <p style="font-size:${withActions ? 18 : 20}px;font-weight:700">${esc(g.name)}</p>
@@ -481,7 +515,7 @@ function goalCard(g, withActions = false, index = 0, count = 1) {
 
 function boughtCard(g) {
   return `<div class="card" style="display:flex;flex-wrap:wrap;align-items:center;gap:16px">
-    <span class="tick">${ICON.tick}</span>
+    ${goalPic(g) ? `<div class="goal-pic has-img xs">${goalPic(g)}</div>` : `<span class="tick">${ICON.tick}</span>`}
     <div style="flex:1 1 260px"><p style="font-weight:700">${esc(g.name)}</p><p class="sub">Achieved ${dateName(g.bought_on)} for ${money(g.bought_price ?? g.price)}</p></div>
     <span style="font-weight:600;color:#1f7a45">Goal reached</span>
     <button class="btn" type="button" data-act="unachieve" data-id="${g.id}" title="Move it back to your open goals">Undo</button>
@@ -1644,6 +1678,15 @@ function goalForm(g) {
       <div style="flex:2 1 260px"><label class="field" for="gn">Name</label><input class="inp" id="gn" name="name" required value="${esc(g?.name || '')}"></div>
       <div><label class="field" for="gp">Price</label><input class="inp" id="gp" name="price" inputmode="decimal" required value="${g ? int(g.price) : ''}"></div>
     </div>
+    ${isPro() ? `<div class="pic-field">
+      <div class="goal-pic sm ${goalPic(g) ? 'has-img' : ''}" id="gpic-preview">${goalPic(g) || ICON.goal}</div>
+      <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-start">
+        <span class="field" style="margin:0">Picture</span>
+        <label class="btn" for="gimg">${g?.image_path ? 'Change picture' : 'Choose a picture'}</label>
+        <input id="gimg" name="image" type="file" accept="image/*" data-act="pick-pic" class="visually-hidden">
+        ${g?.image_path ? '<label class="check"><input type="checkbox" name="remove_image" data-act="drop-pic"> Remove the picture</label>' : ''}
+      </div>
+    </div>` : `<p class="sub small" style="display:flex;gap:8px;align-items:center">${ICON.lock} Add a picture of your goal with Pro.</p>`}
     <div class="btns"><button class="btn primary" type="submit">Save</button><button class="btn" type="button" data-act="cancel">Cancel</button>${g ? `<button class="btn danger" type="button" data-act="delete-goal" data-id="${g.id}" style="margin-left:auto">Delete goal</button>` : ''}</div>
   </form>`;
 }
@@ -1893,6 +1936,11 @@ function showDeleteConfirm() {
 
 async function confirmDelete(btn) {
   btn.disabled = true;
+  try { // remove goal pictures too; the database rows go with the account
+    const { data: u } = await sb.auth.getUser();
+    const { data: files } = await sb.storage.from(PICS).list(u.user.id, { limit: 1000 });
+    if (files?.length) await sb.storage.from(PICS).remove(files.map((f) => `${u.user.id}/${f.name}`));
+  } catch { /* the account still gets deleted */ }
   const { error } = await sb.rpc('delete_my_account');
   if (error) {
     btn.disabled = false;
@@ -1990,7 +2038,9 @@ document.addEventListener('click', (e) => {
     'goal-up': () => busy(el, () => moveGoal(id, -1)),
     'goal-down': () => busy(el, () => moveGoal(id, 1)),
     'delete-goal': () => confirm('Delete this goal?') && busy(el, async () => {
+      const pic = S.goals.find((g) => g.id === id)?.image_path;
       const { error } = await sb.from('goals').delete().eq('id', id); if (error) throw error;
+      if (pic) await sb.storage.from(PICS).remove([pic]);
       S.ui.editing = null; await loadAll(); route();
     }),
     'delete-item': () => {
@@ -2054,6 +2104,13 @@ document.addEventListener('change', (e) => {
   if (act === 'plat-sort') { S.ui.platSort = e.target.value; route(); }
   if (act === 'chart-kind') { S.ui.chart = e.target.value; route(); }
   if (act === 'share-opt') { readShareOptions(); drawShare(); }
+  if (act === 'pick-pic' && e.target.files?.[0]) {
+    const box = $('gpic-preview');
+    box.classList.add('has-img');
+    box.innerHTML = `<img src="${URL.createObjectURL(e.target.files[0])}" alt="New picture">`;
+    const drop = document.querySelector('[name="remove_image"]'); if (drop) drop.checked = false;
+  }
+  if (act === 'drop-pic') $('gpic-preview').style.opacity = e.target.checked ? '.35' : '';
   if (act === 'year-pick') go(`#/year?y=${e.target.value}`);
   if (act === 'year-opt') {
     const box = document.querySelector('[data-form="year"]');
@@ -2092,10 +2149,26 @@ document.addEventListener('submit', (e) => {
       const price = num(d.get('price'));
       if (price == null || price < 0) return toast('Enter the price as a number.', true);
       const row = { name: String(d.get('name')).trim(), price };
+      const file = d.get('image');
+      const blob = isPro() && file?.size ? await shrinkImage(file) : null; // before saving, so a bad file changes nothing
       const r = id
         ? await sb.from('goals').update(row).eq('id', id)
-        : await sb.from('goals').insert({ ...row, sort_order: Math.max(-1, ...S.goals.map((g) => g.sort_order)) + 1 });
+        : await sb.from('goals').insert({ ...row, sort_order: Math.max(-1, ...S.goals.map((g) => g.sort_order)) + 1 }).select('id').single();
       if (r.error) throw r.error;
+      const gid = id || r.data.id;
+      const old = S.goals.find((g) => g.id === gid)?.image_path;
+      if (blob) {
+        const path = `${S.profile.id}/${gid}-${Date.now()}.jpg`;
+        const up = await sb.storage.from(PICS).upload(path, blob, { contentType: 'image/jpeg' });
+        if (up.error) throw up.error;
+        const { error } = await sb.from('goals').update({ image_path: path }).eq('id', gid);
+        if (error) throw error;
+        if (old) await sb.storage.from(PICS).remove([old]);
+      } else if (old && d.get('remove_image')) {
+        const { error } = await sb.from('goals').update({ image_path: null }).eq('id', gid);
+        if (error) throw error;
+        await sb.storage.from(PICS).remove([old]);
+      }
       S.ui.editing = null; await loadAll(); route();
     },
     buy: async () => {

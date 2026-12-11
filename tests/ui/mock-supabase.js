@@ -58,6 +58,14 @@ const session = { user: { id: uid, email: 'you@example.com' } };
 export function createClient() {
   return {
     from: (t) => new Q(t),
+    storage: {
+      from: () => ({
+        upload: async (path, blob) => { (window.__files ||= {})[path] = URL.createObjectURL(blob); return { data: { path }, error: null }; },
+        createSignedUrls: async (paths) => ({ data: paths.map((p) => ({ path: p, signedUrl: window.__files?.[p] || null })), error: null }),
+        remove: async (paths) => { for (const p of paths) delete window.__files?.[p]; (window.__removed ||= []).push(...paths); return { data: null, error: null }; },
+        list: async () => ({ data: Object.keys(window.__files || {}).map((p) => ({ name: p.split('/').pop() })), error: null }),
+      }),
+    },
     functions: { invoke: async (name, { body }) => { (window.__sent ||= []).push({ name, body }); return { data: { ok: true }, error: null }; } },
     rpc: async (name) => {
       if (name === 'redeem_pro_code') { db.profiles[0].is_pro = true; return { data: 'ok', error: null }; }
@@ -67,6 +75,7 @@ export function createClient() {
       onAuthStateChange(cb) { listener = cb; setTimeout(() => cb('SIGNED_IN', session), 0); return { data: { subscription: { unsubscribe() {} } } }; },
       signInWithOtp: async () => ({ error: null }),
       verifyOtp: async ({ token }) => { if (token !== '123456') return { error: { status: 403 } }; setTimeout(() => listener('SIGNED_IN', session), 0); return { error: null }; },
+      getUser: async () => ({ data: { user: session.user }, error: null }),
       signOut: async () => { listener('SIGNED_OUT', null); return { error: null }; },
     },
   };

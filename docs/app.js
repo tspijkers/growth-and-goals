@@ -198,8 +198,12 @@ function goalProgress(rows) {
 function renderTop(route) {
   $('top').innerHTML = `
     <a class="brand" href="#/"><span class="brand-mark">${ICON.logo}</span>Growth, Income &amp; Goals</a>
-    <span style="flex:1 1 auto"></span>
-    ${isPro() ? '<span class="pill">Pro</span>' : '<a class="pill" href="#/settings">Free plan · Upgrade</a>'}
+    <nav class="menu" aria-label="Main">
+      <a href="#/" class="${route === 'dashboard' ? 'on' : ''}" ${route === 'dashboard' ? 'aria-current="page"' : ''}>Dashboard</a>
+      <a href="#/deals" class="${route === 'deals' ? 'on' : ''}" ${route === 'deals' ? 'aria-current="page"' : ''}>Brand Deal/UGC Manager</a>
+    </nav>
+    <span class="top-grow" style="flex:1 1 auto"></span>
+    ${isPro() ? '<span class="pill">Pro</span>' : '<a class="pill" href="#/settings"><span class="hide-sm">Free plan · </span>Upgrade</a>'}
     <a class="gear ${route === 'settings' ? 'on' : ''}" href="#/settings" aria-label="Settings" style="color:${route === 'settings' ? '#14171f' : '#5d6472'}">${ICON.gear}</a>`;
 }
 
@@ -264,7 +268,7 @@ function viewSetup() {
     <div class="brand" style="margin-top: 8px"><span class="brand-mark">${ICON.logo}</span>Growth, Income &amp; Goals</div>
     <div>
       <h1>Let's set up your tracker</h1>
-      <p class="sub" style="margin-top: 8px; font-size: 16px">Three quick steps. You can change all of this later in Settings.</p>
+      <p class="sub" style="margin-top: 8px; font-size: 16px">Two quick steps. You can change all of this later in Settings.</p>
     </div>
     <section class="card pad">
       <div style="display:flex;align-items:center;gap:12px"><span class="num">1</span><h2>Your platform</h2></div>
@@ -277,14 +281,7 @@ function viewSetup() {
       <p class="sub">Each month you'll log followers, views and posts for this account. ${isPro() ? 'You can add more platforms and accounts in Settings.' : 'Free tracks 1 account. With Pro you can add more platforms and accounts.'}</p>
     </section>
     <section class="card pad">
-      <div style="display:flex;align-items:center;gap:12px"><span class="num">2</span><h2>Where your money comes from</h2></div>
-      <p class="sub">${isPro() ? 'Name up to 3 revenue streams. Tap a suggestion or type your own.' : 'Name your main revenue stream. Tap a suggestion or type your own.'}</p>
-      <div class="chips">${STREAM_IDEAS.map((s) => `<button class="chip" type="button" data-act="suggest" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div>
-      ${[1, 2, 3].slice(0, isPro() ? 3 : FREE.streams).map((i) => `<div><label class="field" for="s${i}">${isPro() ? `Stream ${i}` : 'Revenue stream'}</label><input class="inp" id="s${i}" name="stream${i}" ${i === 1 ? 'required' : ''}></div>`).join('')}
-      <p class="sub">${isPro() ? 'Add more streams any time in Settings.' : 'Earn from more than one place? Pro has unlimited revenue streams.'}</p>
-    </section>
-    <section class="card pad">
-      <div style="display:flex;align-items:center;gap:12px"><span class="num">3</span><h2>Taxes and your first goal</h2></div>
+      <div style="display:flex;align-items:center;gap:12px"><span class="num">2</span><h2>Taxes and your first goal</h2></div>
       <div class="fields">
         <div><label class="field" for="cur">Currency</label>${currencySelect('cur', 'currency', S.profile.currency)}</div>
         <div><label class="field" for="tax">Set aside for tax</label><div style="display:flex;align-items:center;gap:8px"><input class="inp" id="tax" name="tax" inputmode="decimal" value="30"><strong>%</strong></div></div>
@@ -317,7 +314,6 @@ function currencySelect(id, name, value) {
 
 async function saveSetup(f) {
   const d = new FormData(f);
-  const streams = [1, 2, 3].map((i) => String(d.get(`stream${i}`) || '').trim()).filter(Boolean);
   const tax = num(d.get('tax'));
   const price = num(d.get('price'));
   if (tax == null || tax < 0 || tax > 100) return toast('Tax must be a number from 0 to 100.', true);
@@ -331,7 +327,6 @@ async function saveSetup(f) {
   const steps = [
     () => sb.from('profiles').update({ currency: d.get('currency'), tax_rate: tax, goal_mode: goalType === 'yearly' ? 'yearly' : 'items', ...(goalType === 'yearly' ? { yearly_target: target } : {}) }).eq('id', uid),
     () => sb.from('platforms').insert({ platform, account_name: String(d.get('account')).trim() }),
-    () => sb.from('streams').insert(streams.map((name, i) => ({ name, sort_order: i }))),
     ...(goalType === 'items' ? [() => sb.from('goals').insert({ name: String(d.get('goal')).trim(), price })] : []),
   ];
   for (const s of steps) { const { error } = await s(); if (error) throw error; }
@@ -425,6 +420,7 @@ function viewDashboard() {
 
   <section class="section">
     <div class="section-head"><h2>Income</h2>${empty ? '' : `<span class="sub">Last month: ${monthName(last.key)}</span>`}</div>
+    ${S.streams.length ? '' : '<div class="card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px"><div><p style="font-weight:700">Add your revenue streams</p><p class="sub">Tell the app where your money comes from, like brand deals or ad revenue, so you can log your income.</p></div><a class="btn primary" href="#/settings">Open Settings</a></div>'}
     ${empty ? '' : `<div class="row-wrap">
       ${stat('Total income', money(last.total), prev ? `${change(pct(last.total, prev.total), '%') || 'Same as'} ${pct(last.total, prev.total) ? 'vs' : ''} ${shortMonth(prev.key)}` : monthName(last.key))}
       ${stat(`Set aside for tax (${Number(S.profile.tax_rate)}%)`, money(last.total - last.afterTax), 'Keep this, don\'t spend it')}
@@ -451,7 +447,6 @@ function viewDashboard() {
     })()}
   </section>
 
-  ${dealsCard()}
 
   <section class="section">
     <div class="section-head"><h2>${!isYearly() && pro && open.length > 1 ? 'Your goals' : 'Your goal'}</h2><a href="#/goals" style="font-size:14px;font-weight:600">Manage goals</a></div>
@@ -1625,21 +1620,6 @@ function yearCard() {
     <a class="btn ${isPro() ? 'primary' : ''}" href="#/year">See your year</a></section>`;
 }
 
-function dealsCard() {
-  if (!isPro()) {
-    return `<section class="card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
-      <div><p style="font-weight:600">Brand deals</p><p class="sub">Keep track of what brands owe you, and see unpaid invoices at a glance. A Pro feature.</p></div>
-      <a class="btn" href="#/deals">See brand deals</a></section>`;
-  }
-  const s = dealSummary();
-  const text = !S.deals.length ? 'Log a deal to keep track of who still has to pay you.'
-    : s.unpaid.length ? `<strong>${money(s.owed)}</strong> waiting to be paid from ${s.unpaid.length} deal${s.unpaid.length === 1 ? '' : 's'}${s.overdue.length ? ` · <span class="down">${s.overdue.length} overdue</span>` : ''}`
-    : 'Everything is paid. Nice!';
-  return `<section class="card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
-    <div><p style="font-weight:600">Brand deals</p><p class="sub">${text}</p></div>
-    <a class="btn" href="#/deals">${S.deals.length ? 'Open brand deals' : '+ Add a deal'}</a></section>`;
-}
-
 function dealStatus(d) {
   const t = today();
   if (d.paid_on) return `<span class="up">Paid ${dayName(d.paid_on)}</span>`;
@@ -1648,6 +1628,48 @@ function dealStatus(d) {
   if (n < 0) return `<span class="down">Overdue by ${-n} day${n === -1 ? '' : 's'} (due ${dayName(d.due_on)})</span>`;
   if (n === 0) return '<span style="color:#9a6b00;font-weight:600">Due today</span>';
   return `<span class="sub">Due ${dayName(d.due_on)}${n <= 7 ? ` · in ${n} day${n === 1 ? '' : 's'}` : ''}</span>`;
+}
+
+// Paid deals count as income: they go to a revenue stream, in the month they were paid.
+const DEAL_STREAM = /brand|deal|ugc|sponsor|partner|collab/i;
+const NEW_DEAL_STREAM = 'Brand deals';
+function guessDealStream() { return S.streams.find((s) => DEAL_STREAM.test(s.name)) || null; }
+// Paid deals waiting for a month you haven't logged yet, per stream.
+function pendingDeals(key) {
+  return S.deals.filter((d) => d.paid_on && d.stream_id && !d.in_income && d.paid_on.slice(0, 7) === key && S.streams.some((s) => s.id === d.stream_id));
+}
+
+function paidForm(d) {
+  const guess = guessDealStream();
+  const opts = [
+    ...S.streams.map((s) => `<option value="${s.id}" ${guess?.id === s.id ? 'selected' : ''}>${esc(s.name)}</option>`),
+    ...(guess ? [] : [`<option value="new" selected>New stream: ${NEW_DEAL_STREAM}</option>`]),
+    '<option value="">Don\'t add it to my income</option>',
+  ].join('');
+  return `<form class="card pad" data-form="deal-paid" data-id="${d.id}">
+    <h2>Mark ${esc(d.brand)} as paid</h2>
+    <div class="fields">
+      <div><label class="field" for="ppd">Paid on</label><input class="inp" id="ppd" name="paid" type="date" required value="${today()}" max="${today()}"></div>
+      <div style="flex:2 1 240px"><label class="field" for="pst">Add ${money(d.amount)} to this income stream</label><select class="inp" id="pst" name="stream">${opts}</select></div>
+    </div>
+    <p class="sub">It's added to your income for the month it was paid.${guess ? '' : ` You don't have a stream for deals yet, so we'll make one called "${NEW_DEAL_STREAM}".`}</p>
+    <div class="btns"><button class="btn primary" type="submit">Mark as paid</button><button class="btn" type="button" data-act="cancel">Cancel</button></div>
+  </form>`;
+}
+
+// Add a paid deal to its month. If the month is logged, the amount goes in now;
+// otherwise it's filled in for you when you log that month.
+async function addDealIncome(deal, streamId) {
+  const key = deal.paid_on.slice(0, 7);
+  const m = S.months.find((x) => monthKey(x.month) === key);
+  if (!m) return { key, now: false };
+  const had = S.income.find((r) => r.month_id === m.id && r.stream_id === streamId);
+  const amount = Number(had?.amount || 0) + Number(deal.amount);
+  const r = await sb.from('stream_income').upsert({ month_id: m.id, stream_id: streamId, user_id: S.session.user.id, amount }, { onConflict: 'month_id,stream_id' });
+  if (r.error) throw r.error;
+  const u = await sb.from('deals').update({ in_income: true }).eq('id', deal.id);
+  if (u.error) throw u.error;
+  return { key, now: true };
 }
 
 function dealForm(d) {
@@ -1663,14 +1685,18 @@ function dealForm(d) {
       ${d ? `<div><label class="field" for="dpd">Paid on</label><input class="inp" id="dpd" name="paid" type="date" value="${d.paid_on || ''}"></div>` : ''}
     </div>
     <div><label class="field" for="dno">Note (optional)</label><input class="inp" id="dno" name="note" maxlength="300" placeholder="e.g. 1 video + 3 stories, invoice #102" value="${esc(d?.note || '')}"></div>
+    ${d?.in_income ? `<p class="sub">This deal is already in your ${monthName(d.paid_on.slice(0, 7))} income. Changing it here doesn't change that month, so update the month too if the amount changes.</p>` : ''}
     <div class="btns"><button class="btn primary" type="submit">Save</button><button class="btn" type="button" data-act="cancel">Cancel</button>${d ? `<button class="btn danger" type="button" data-act="delete-deal" data-id="${d.id}" style="margin-left:auto">Delete deal</button>` : ''}</div>
   </form>`;
 }
 
 function dealRow(d) {
   if (S.ui.editing === `deal:${d.id}`) return dealForm(d);
+  if (S.ui.editing === `paid:${d.id}`) return paidForm(d);
+  const st = d.paid_on && d.stream_id && S.streams.find((s) => s.id === d.stream_id);
+  const where = st ? ` · ${d.in_income ? 'In' : 'Goes to'} ${monthName(d.paid_on.slice(0, 7))} income (${esc(st.name)})${d.in_income ? '' : ' when you log it'}` : '';
   return `<div class="card" style="display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px">
-    <div style="flex:1 1 220px;min-width:0"><p style="font-weight:700">${esc(d.brand)}</p><p class="sub small">${dealStatus(d)}${d.note ? ` · ${esc(d.note)}` : ''}</p></div>
+    <div style="flex:1 1 220px;min-width:0"><p style="font-weight:700">${esc(d.brand)}</p><p class="sub small">${dealStatus(d)}${where}${d.note ? ` · ${esc(d.note)}` : ''}</p></div>
     <p style="font-size:18px;font-weight:700">${money(d.amount)}</p>
     <div class="btns">
       ${d.paid_on ? '' : `<button class="btn" type="button" data-act="deal-paid" data-id="${d.id}">Mark as paid</button>`}
@@ -1680,11 +1706,11 @@ function dealRow(d) {
 }
 
 function viewDeals() {
-  const back = '<div><a class="btn" href="#/">← Back to dashboard</a></div>';
+  const back = '';
   if (!isPro()) {
     return main(`<div class="wrap narrow page">${back}
-      <div><h1>Brand deals</h1><p class="sub" style="margin-top:6px;font-size:15px">Keep track of every deal: what you agreed, when it's due and whether it's paid.</p></div>
-      <div class="card pro" style="display:flex;flex-wrap:wrap;align-items:center;gap:16px">${ICON.lock}<div style="flex:1 1 320px"><p style="font-weight:700">Brand deals are part of Pro</p><p class="sub">See what brands still owe you, spot overdue invoices and how much deals paid you this year.</p></div><a class="btn dark" href="#/settings">Get Pro · $29 once</a></div>
+      <div><h1>Brand Deal/UGC Manager</h1><p class="sub" style="margin-top:6px;font-size:15px">Keep track of every brand deal and UGC job: what you agreed, when it's due and whether it's paid.</p></div>
+      <div class="card pro" style="display:flex;flex-wrap:wrap;align-items:center;gap:16px">${ICON.lock}<div style="flex:1 1 320px"><p style="font-weight:700">The Brand Deal/UGC Manager is part of Pro</p><p class="sub">See what brands still owe you, spot overdue invoices and how much deals paid you this year.</p></div><a class="btn dark" href="#/settings">Get Pro · $29 once</a></div>
       ${S.deals.length ? `<section class="section"><h2>Your deals</h2>${S.deals.map(dealRow).join('')}</section>` : ''}
     </div>`);
   }
@@ -1696,7 +1722,7 @@ function viewDeals() {
   main(`<div class="wrap narrow page" style="gap:24px">
     ${back}
     <div class="page-head">
-      <div><h1>Brand deals</h1><p class="sub" style="margin-top:6px;font-size:15px">What you agreed, when it's due and whether it's paid.</p></div>
+      <div><h1>Brand Deal/UGC Manager</h1><p class="sub" style="margin-top:6px;font-size:15px">Every brand deal and UGC job: what you agreed, when it's due and whether it's paid.</p></div>
       ${ed === 'deal:new' ? '' : '<button class="btn primary" type="button" data-act="edit" data-id="deal:new">+ Add a deal</button>'}
     </div>
     ${ed === 'deal:new' ? dealForm() : ''}
@@ -1709,7 +1735,7 @@ function viewDeals() {
       ${unpaid.length ? unpaid.map(dealRow).join('') : `<div class="card"><p class="sub">${S.deals.length ? 'Nothing waiting. Every deal is paid.' : 'No deals yet. Add one when you agree a deal with a brand.'}</p></div>`}
     </section>
     ${paid.length ? `<section class="section"><div class="section-head"><h2>Paid</h2><button class="btn link" type="button" data-act="toggle-paid">${S.ui.showPaid ? 'Hide' : `Show (${paid.length})`}</button></div>${S.ui.showPaid ? paid.map(dealRow).join('') : ''}</section>` : ''}
-    <p class="sub small">Deals here don't change your monthly income. When a brand pays, add it to that month's income in Log a month.</p>
+    <p class="sub small">When you mark a deal as paid, it's added to your income for the month it was paid. If you haven't logged that month yet, it's filled in for you when you do.</p>
   </div>`);
 }
 
@@ -1723,6 +1749,7 @@ function viewLog(params) {
   let key = params.get('m') || (latest ? addMonths(latest, 1) : addMonths(thisMonth(), -1));
   if (!/^\d{4}-\d{2}$/.test(key)) key = addMonths(thisMonth(), -1);
   const cur = logged.get(key);
+  const pending = pendingDeals(key);
   const before = rows.find((r) => r.key < key);
 
   // Month choices: the last 24 months up to this month, plus any logged earlier.
@@ -1755,7 +1782,12 @@ function viewLog(params) {
       <section class="card pad">
         <h2>Income this month</h2>
         <p class="sub">Before tax. Leave a stream empty if it earned nothing.</p>
-        ${S.streams.map((s) => `<div><label class="field" for="i-${s.id}">${esc(s.name)} (${esc(S.profile.currency)})</label><div class="money-inp"><span aria-hidden="true">${esc(currencySymbol())}</span><input class="inp" id="i-${s.id}" name="i:${s.id}" inputmode="decimal" data-act="recalc" placeholder="0" value="${cur?.byStream[s.id] ? int(cur.byStream[s.id]) : ''}"></div></div>`).join('')}
+        ${S.streams.length ? '' : '<p class="note-box">Add where your money comes from (your revenue streams) in <a href="#/settings">Settings</a>, then log your income here.</p>'}
+        ${S.streams.map((s) => {
+          const dl = cur ? [] : pending.filter((x) => x.stream_id === s.id);
+          const val = cur?.byStream[s.id] ? int(cur.byStream[s.id]) : dl.length ? int(sum(dl.map((x) => x.amount))) : '';
+          return `<div><label class="field" for="i-${s.id}">${esc(s.name)} (${esc(S.profile.currency)})</label><div class="money-inp"><span aria-hidden="true">${esc(currencySymbol())}</span><input class="inp" id="i-${s.id}" name="i:${s.id}" inputmode="decimal" data-act="recalc" placeholder="0" value="${val}"></div>${dl.length ? `<p class="sub small" style="margin-top:4px">Includes paid deals: ${dl.map((x) => `${esc(x.brand)} ${money(x.amount)}`).join(', ')}</p>` : ''}</div>`;
+        }).join('')}
       </section>
     </div>
     <aside class="card pad">
@@ -1805,6 +1837,8 @@ async function saveLog(f) {
   if (r1.error) throw r1.error;
   const r2 = await sb.from('stream_income').upsert(income, { onConflict: 'month_id,stream_id' });
   if (r2.error) throw r2.error;
+  const waiting = pendingDeals(key).map((x) => x.id);
+  if (waiting.length) { const r3 = await sb.from('deals').update({ in_income: true }).in('id', waiting); if (r3.error) throw r3.error; }
   await loadAll();
   toast(`${monthName(key)} saved.`);
   go('#/');
@@ -2235,12 +2269,8 @@ document.addEventListener('click', (e) => {
     }),
     'toggle-achieved': () => { S.ui.showAchieved = !S.ui.showAchieved; route(); },
     'toggle-paid': () => { S.ui.showPaid = !S.ui.showPaid; route(); },
-    'deal-paid': () => busy(el, async () => {
-      const { error } = await sb.from('deals').update({ paid_on: today() }).eq('id', id);
-      if (error) throw error;
-      await loadAll(); toast('Marked as paid. Remember to add it to this month\'s income.'); route();
-    }),
-    'delete-deal': () => confirm('Delete this deal?') && busy(el, async () => {
+    'deal-paid': () => { S.ui.editing = `paid:${id}`; S.ui.buying = null; route(); },
+    'delete-deal': () => confirm(S.deals.find((x) => x.id === id)?.in_income ? 'Delete this deal? Its money stays in that month\'s income. Edit the month if you want to take it out.' : 'Delete this deal?') && busy(el, async () => {
       const { error } = await sb.from('deals').delete().eq('id', id); if (error) throw error;
       S.ui.editing = null; await loadAll(); route();
     }),
@@ -2418,6 +2448,26 @@ document.addEventListener('submit', (e) => {
       const r = id ? await sb.from('deals').update(row).eq('id', id) : await sb.from('deals').insert(row);
       if (r.error) throw r.error;
       S.ui.editing = null; await loadAll(); toast(id ? 'Deal saved.' : 'Deal added.'); route();
+    },
+    'deal-paid': async () => {
+      const deal = S.deals.find((x) => x.id === id);
+      const paid = d.get('paid') || today();
+      let streamId = d.get('stream') || null;
+      if (streamId === 'new') {
+        const r = await sb.from('streams').insert({ name: NEW_DEAL_STREAM, sort_order: S.streams.length }).select().single();
+        if (r.error) throw r.error;
+        streamId = r.data.id;
+      }
+      const { error } = await sb.from('deals').update({ paid_on: paid, stream_id: streamId, in_income: false }).eq('id', id);
+      if (error) throw error;
+      await loadAll();
+      let msg = 'Marked as paid.';
+      if (streamId) {
+        const res = await addDealIncome({ ...deal, paid_on: paid }, streamId);
+        msg = res.now ? `Marked as paid and added to your ${monthName(res.key)} income.` : `Marked as paid. It will be filled in when you log ${monthName(res.key)}.`;
+        await loadAll();
+      }
+      S.ui.editing = null; toast(msg); route();
     },
     feedback: async () => {
       const message = String(d.get('message') || '').trim();

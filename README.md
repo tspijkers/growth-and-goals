@@ -15,6 +15,7 @@ A tracker where creators log their monthly platform stats and income by hand and
 | `supabase/migrations/0008_deals.sql` | Brand-deal log (Pro): brand, amount, due date, paid date |
 | `supabase/migrations/0009_goal_pictures.sql` | Private Storage bucket for goal pictures (Pro upload, owner-only access) |
 | `supabase/migrations/0010_affiliates.sql` | Affiliate program: referral codes, $10 commissions (payable after 30 days, cancelled by refunds), payout list for admins |
+| `supabase/migrations/0011_deal_income.sql` | Paid brand deals count as income: which revenue stream a deal goes to, and whether it's in that month yet |
 | `docs/manifest.webmanifest`, `docs/sw.js`, `docs/icons/` | Lets people add the app to their phone's home screen; `sw.js` only shows an offline note and saves nothing |
 | `supabase/functions/reminders/index.ts` | Sends the reminder on the 1st to everyone who hasn't logged last month. Turn off "Verify JWT"; secrets `RESEND_API_KEY`, `CRON_SECRET` |
 | `supabase/reminders-schedule.sql` | Schedules the reminder for the 1st of each month, plus a one-off test email |
@@ -26,7 +27,7 @@ A tracker where creators log their monthly platform stats and income by hand and
 | `supabase/functions/feedback/index.ts` | Emails feature requests from the app to you through Resend. Deploy it in Supabase (Edge Functions), name it `feedback`, turn off "Verify JWT" (it checks the login itself), and set the secrets `RESEND_API_KEY` and `FEEDBACK_TO` |
 | `scripts/bump-version.sh` | Run before each publish: tags the style and code files with a new version so browsers don't show a stale mix |
 | `docs/config.js` | Your Supabase URL and anon key go here |
-| `tests/schema.test.mjs` | 23 checks of the database rules, run in a local Postgres (`npm install`, then `npm test`) |
+| `tests/schema.test.mjs` | 24 checks of the database rules, run in a local Postgres (`npm install`, then `npm test`) |
 
 ## Setup: steps only you can do
 
@@ -35,7 +36,7 @@ These need your own accounts, so they're done by you. Each takes a few minutes.
 ### 1. Create the Supabase project
 
 1. Sign up at [supabase.com](https://supabase.com) and create a new project (free plan). Pick the region closest to most of your audience.
-2. Open **SQL Editor**, paste in all of `supabase/migrations/0001_foundation.sql` and click **Run**. Then do the same with `0002_delete_by_email.sql` `0003_goal_modes.sql`, `0004_posts.sql`, `0005_payments.sql`, `0006_reminders.sql`, `0007_free_one_stream.sql`, `0008_deals.sql`, `0009_goal_pictures.sql` and `0010_affiliates.sql`. To see affiliate payouts, mark your own account as admin: `update profiles set is_admin = true where email = 'you@example.com';`
+2. Open **SQL Editor**, paste in all of `supabase/migrations/0001_foundation.sql` and click **Run**. Then do the same with `0002_delete_by_email.sql` `0003_goal_modes.sql`, `0004_posts.sql`, `0005_payments.sql`, `0006_reminders.sql`, `0007_free_one_stream.sql`, `0008_deals.sql`, `0009_goal_pictures.sql`, `0010_affiliates.sql` and `0011_deal_income.sql`. To see affiliate payouts, mark your own account as admin: `update profiles set is_admin = true where email = 'you@example.com';`
 3. Open **Project Settings → API**. Copy the **Project URL** and the **anon public** key into `docs/config.js`. (The anon key is safe to publish; the security rules protect the data. Never put the `service_role` key in the page.)
 4. Open **Authentication → URL Configuration**:
    - **Site URL:** where the app lives. For testing: `http://localhost:8765/creator-tracker/docs/index.html`

@@ -15,12 +15,13 @@ class Q {
   select() { if (this.op !== 'select') this.ret = true; return this; }
   order(c, o = {}) { this.ord.push([c, o.ascending !== false]); return this; }
   eq(c, v) { this.f.push([c, v]); return this; }
+  in(c, vs) { this.fin = [c, vs]; return this; }
   single() { this.one = true; return this; }
   insert(rows) { this.op = 'insert'; this.rows = [].concat(rows); return this; }
   update(p) { this.op = 'update'; this.patch = p; return this; }
   upsert(rows, o) { this.op = 'upsert'; this.rows = [].concat(rows); this.conf = o.onConflict.split(','); return this; }
   delete() { this.op = 'delete'; return this; }
-  match(r) { return this.f.every(([c, v]) => r[c] === v); }
+  match(r) { return this.f.every(([c, v]) => r[c] === v) && (!this.fin || this.fin[1].includes(r[this.fin[0]])); }
   run() {
     const T = db[this.t];
     let out = [];

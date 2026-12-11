@@ -124,8 +124,9 @@ label.field { display: block; font-size: 13px; font-weight: 600; margin: 0 0 6px
 
 /* Phones: one-line header (the logo also goes to the dashboard) */
 @media (max-width: 560px) {
-  .top-in { flex-wrap: nowrap; gap: 8px; }
-  .brand { margin-right: auto; font-size: 14px; white-space: nowrap; }
+  .top-in { flex-wrap: wrap; gap: 6px; }
+  .hide-sm, .top-grow { display: none; }
+  .brand { margin-right: auto; font-size: 13px; gap: 8px; white-space: nowrap; }
   .nav { display: none; }
   .pill { padding: 8px 10px; white-space: nowrap; }
   h1 { font-size: 24px; }
@@ -273,3 +274,14 @@ ol.how { margin: 0; padding-left: 22px; display: flex; flex-direction: column; g
 .payout-row { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: center; }
 .bad-txt { color: #b3261e; font-weight: 600; }
 .warn-txt { color: #8a5a00; font-weight: 600; }
+
+/* Main menu in the top bar */
+.menu { display: flex; gap: 4px; }
+.menu a { padding: 8px 12px; border-radius: 10px; color: #5d6472; font-weight: 600; font-size: 14px; text-decoration: none; white-space: nowrap; }
+.menu a:hover { background: var(--soft); color: var(--ink); }
+.menu a.on { background: var(--soft); color: var(--ink); }
+@media (max-width: 900px) {
+  .menu { order: 10; flex: 1 1 100%; margin: 0 -4px; overflow-x: auto; }
+  .menu a { flex: 1 1 0; text-align: center; }
+}
+.note-box { background: #fff8e6; border: 1px solid #f1dfae; border-radius: 12px; padding: 12px 14px; font-size: 14px; }

@@ -16,6 +16,7 @@ const migration7 = readFileSync(new URL('../supabase/migrations/0007_free_one_st
 const migration8 = readFileSync(new URL('../supabase/migrations/0008_deals.sql', import.meta.url), 'utf8');
 // 0009 (goal pictures) only sets up Supabase Storage, which this stand-in doesn't have.
 const migration10 = readFileSync(new URL('../supabase/migrations/0010_affiliates.sql', import.meta.url), 'utf8');
+const migration11 = readFileSync(new URL('../supabase/migrations/0011_deal_income.sql', import.meta.url), 'utf8');
 
 // Minimal stand-in for what Supabase provides.
 await db.exec(`
@@ -42,6 +43,7 @@ await db.exec(migration6);
 await db.exec(migration7);
 await db.exec(migration8);
 await db.exec(migration10);
+await db.exec(migration11);
 
 const A = '11111111-1111-1111-1111-111111111111';
 const B = '22222222-2222-2222-2222-222222222222';
@@ -328,6 +330,20 @@ await test('affiliates: links credit $10 per sale, after 30 days, never on refun
   assert.equal(Number(r2.paid_this_year), 10);
   await as(M, 'select public.admin_set_tax_form($1, true)', [H]);
   assert.ok((await as(M, 'select * from public.admin_affiliates() where user_id = $1', [H]))[0].tax_form_at);
+});
+
+await test('deals: can only point at your own revenue stream; deleting it keeps the deal', async () => {
+  const [P, Q] = ['b0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000002'];
+  for (const [u, e] of [[P, 'pp'], [Q, 'qq']]) await db.query(`insert into auth.users (id, email) values ($1, $2)`, [u, `${e}@test.dev`]);
+  await db.query(`update profiles set is_pro = true where id in ($1, $2)`, [P, Q]);
+  const [mine] = await as(P, `insert into streams (name) values ('Brand deals') returning id`);
+  const [theirs] = await as(Q, `insert into streams (name) values ('UGC') returning id`);
+  const [d] = await as(P, `insert into deals (brand, amount, stream_id) values ('Nike', 2500, $1) returning id`, [mine.id]);
+  await rejects(as(P, `update deals set stream_id = $1 where id = $2`, [theirs.id, d.id]), /foreign key/);
+  await as(P, `update deals set paid_on = current_date, in_income = true where id = $1`, [d.id]);
+  await as(P, `delete from streams where id = $1`, [mine.id]);
+  const [after] = await as(P, `select brand, stream_id, in_income from deals where id = $1`, [d.id]);
+  assert.deepEqual(after, { brand: 'Nike', stream_id: null, in_income: true });
 });
 
 await test('signed-out visitors can do nothing', async () => {

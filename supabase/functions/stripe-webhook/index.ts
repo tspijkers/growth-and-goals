@@ -6,6 +6,7 @@
 //
 // Secrets to set in Supabase (Edge Functions > Secrets):
 //   STRIPE_WEBHOOK_SECRET  the "Signing secret" of the Stripe webhook (whsec_...)
+//   STRIPE_ALLOW_TEST      set to "yes" only while testing with the sandbox; remove at launch
 // Uses the project's built-in service key to call record_payment/refund_payment.
 // In the function's settings, turn OFF "Verify JWT": Stripe signs its own requests.
 
@@ -60,6 +61,7 @@ Deno.serve(async (req) => {
   }
 
   const event = JSON.parse(body);
+  if (!event.livemode && Deno.env.get('STRIPE_ALLOW_TEST') !== 'yes') return reply(200, { skipped: 'test_mode' });
   const o = event.data?.object || {};
   try {
     if (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') {

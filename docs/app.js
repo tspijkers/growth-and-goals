@@ -745,6 +745,7 @@ function watchPayment() {
 
 function viewSettings(params) {
   const pro = isPro();
+  if (params?.get('testpay')) { localStorage.setItem('gig-testpay', params.get('testpay')); toast(params.get('testpay') === 'on' ? 'Stripe test mode is on in this browser.' : 'Stripe test mode is off.'); }
   const paying = !pro && params?.get('paid') === '1';
   if (paying) watchPayment();
   const head = (title, note) => `<div class="set-head"><h2>${title}</h2>${note ? `<p class="sub">${note}</p>` : ''}</div>`;
@@ -1029,7 +1030,7 @@ document.addEventListener('click', (e) => {
     },
     'remove-row': () => { el.closest('.set-row').remove(); updateAddButtons(); },
     upgrade: () => {
-      const url = window.CT_CONFIG.proPaymentLink;
+      const url = (localStorage.getItem('gig-testpay') === 'on' && window.CT_CONFIG.proTestPaymentLink) || window.CT_CONFIG.proPaymentLink;
       if (!url) { toast('Payments open soon. Have a Pro code? Enter it below.'); $('code')?.focus(); return; }
       const q = new URLSearchParams({ client_reference_id: S.session.user.id, prefilled_email: S.session.user.email });
       location.href = `${url}${url.includes('?') ? '&' : '?'}${q}`;

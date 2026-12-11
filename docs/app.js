@@ -351,7 +351,7 @@ function viewDashboard() {
   ${empty ? `<section class="card pad" style="align-items:flex-start"><h2>Log your first month</h2><p class="sub">Enter last month's followers, views, posts and income. Your dashboard and goal fill in from there.</p><a class="btn primary" href="#/log?m=${nextKey}">Log ${monthName(nextKey)}</a></section>` : ''}
 
   <section class="section">
-    <div class="section-head"><h2>Platforms</h2><div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+    <div class="section-head"><h2>Reach</h2><div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
       ${S.platforms.length > 1 ? `<div style="display:flex;align-items:center;gap:8px"><label for="plat-sort" class="sub">Sort by</label><select class="inp" id="plat-sort" data-act="plat-sort" style="width:auto;padding:6px 10px">${PLAT_SORTS.map(([v, t]) => `<option value="${v}" ${v === (S.ui.platSort || '') ? 'selected' : ''}>${t}</option>`).join('')}</select></div>` : ''}
       <a href="#/settings" style="font-size:14px;font-weight:600">+ Add another platform</a></div></div>
     ${(() => {

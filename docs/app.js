@@ -215,7 +215,7 @@ function viewSetup() {
       </fieldset>
       <div data-other hidden><label class="field" for="pother">Platform name</label><input class="inp" id="pother" name="other" maxlength="20" placeholder="e.g. Twitch"></div>
       <div><label class="field" for="acct">Account name</label><input class="inp" id="acct" name="account" required placeholder="@yourchannel"></div>
-      <p class="sub">Each month you'll log followers and views for this account. ${isPro() ? 'You can add more platforms and accounts in Settings.' : 'Free tracks 1 account. With Pro you can add more platforms and accounts.'}</p>
+      <p class="sub">Each month you'll log followers, views and posts for this account. ${isPro() ? 'You can add more platforms and accounts in Settings.' : 'Free tracks 1 account. With Pro you can add more platforms and accounts.'}</p>
     </section>
     <section class="card pad">
       <div style="display:flex;align-items:center;gap:12px"><span class="num">2</span><h2>Where your money comes from</h2></div>
@@ -284,7 +284,7 @@ async function saveSetup(f) {
 // ---------------------------------------------------------------------------
 // Dashboard
 // ---------------------------------------------------------------------------
-const PLAT_SORTS = [['', 'Alphabetical'], ['followers', 'Followers'], ['followers-d', 'Follower growth'], ['followers-p', 'Follower growth %'], ['views', 'Views'], ['views-d', 'View growth'], ['views-p', 'View growth %']];
+const PLAT_SORTS = [['', 'Alphabetical'], ['followers', 'Followers'], ['followers-d', 'Follower growth'], ['followers-p', 'Follower growth %'], ['views', 'Views'], ['views-d', 'View growth'], ['views-p', 'View growth %'], ['posts', 'Posts'], ['posts-d', 'Post growth'], ['posts-p', 'Post growth %']];
 
 // Growth from one month to the next: the change (d) and the percent (p).
 function growth(a, b) {
@@ -320,9 +320,11 @@ function rowCard(head, cells, cls = '') {
 function platformCells(a, b) {
   const gf = growth(a?.followers, b?.followers);
   const gv = growth(a?.views, b?.views);
+  const gp = growth(a?.posts, b?.posts);
   return [
     ['Followers', a?.followers != null ? int(a.followers) : '–'], ['Growth', growNum(gf)], ['Growth %', growPct(gf)],
     ['Views', a?.views != null ? int(a.views) : '–'], ['Growth', growNum(gv)], ['Growth %', growPct(gv)],
+    ['Posts', a?.posts != null ? int(a.posts) : '–'], ['Growth', growNum(gp)], ['Growth %', growPct(gp)],
   ];
 }
 
@@ -346,7 +348,7 @@ function viewDashboard() {
     <a class="btn primary" href="#/log?m=${nextKey}">+ Log a month</a>
   </div>
 
-  ${empty ? `<section class="card pad" style="align-items:flex-start"><h2>Log your first month</h2><p class="sub">Enter last month's followers, views and income. Your dashboard and goal fill in from there.</p><a class="btn primary" href="#/log?m=${nextKey}">Log ${monthName(nextKey)}</a></section>` : ''}
+  ${empty ? `<section class="card pad" style="align-items:flex-start"><h2>Log your first month</h2><p class="sub">Enter last month's followers, views, posts and income. Your dashboard and goal fill in from there.</p><a class="btn primary" href="#/log?m=${nextKey}">Log ${monthName(nextKey)}</a></section>` : ''}
 
   <section class="section">
     <div class="section-head"><h2>Platforms</h2><div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
@@ -354,7 +356,7 @@ function viewDashboard() {
       <a href="#/settings" style="font-size:14px;font-weight:600">+ Add another platform</a></div></div>
     ${(() => {
       const tot = (r, k) => (r ? S.platforms.reduce((n, p) => n + Number(r.byPlatform[p.id]?.[k] || 0), 0) : null);
-      const T = (r) => (r ? { followers: tot(r, 'followers'), views: tot(r, 'views') } : null);
+      const T = (r) => (r ? { followers: tot(r, 'followers'), views: tot(r, 'views'), posts: tot(r, 'posts') } : null);
       return rowCard({ name: 'Total Reach', sub: `All ${S.platforms.length} platform${S.platforms.length === 1 ? '' : 's'}` }, platformCells(T(last), T(prev)), 'combined');
     })()}
     ${sortBy(S.platforms, S.ui.platSort, (p, k) => last?.byPlatform[p.id]?.[k], (p, k) => prev?.byPlatform[p.id]?.[k], (p) => `${platformLabel(p.platform)} ${p.account_name}`)
@@ -400,7 +402,7 @@ function viewDashboard() {
       <h2>Over time</h2>
       <div style="display:flex;align-items:center;gap:8px"><label for="chart-kind" class="sub">Show</label>
         <select class="inp" id="chart-kind" data-act="chart-kind" style="width:auto;min-width:150px;padding:8px 12px">
-          ${[['income', 'Income'], ['followers', 'Followers'], ['views', 'Views']].map(([v, t]) => `<option value="${v}" ${v === chartKind ? 'selected' : ''}>${t}</option>`).join('')}
+          ${[['income', 'Income'], ['followers', 'Followers'], ['views', 'Views'], ['posts', 'Posts']].map(([v, t]) => `<option value="${v}" ${v === chartKind ? 'selected' : ''}>${t}</option>`).join('')}
         </select></div>
     </div>
     ${pro ? chartPro(rows.slice(0, 12).reverse(), chartKind) : chartLocked()}
@@ -422,11 +424,11 @@ function yearlyCard(rows, year = thisYear(), compact = false) {
     : `${Math.round((made / target) * 100)}% there · ${money(-over)} to go`;
   return `<div class="card ${over >= 0 && target ? 'good' : ''}" style="display:flex;flex-direction:column;gap:10px">
     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
-      <p style="font-size:${compact ? 17 : 20}px;font-weight:700">${year} income goal</p>
+      <div><p style="font-size:${compact ? 17 : 20}px;font-weight:700">${year} income goal</p><p class="sub small" style="margin-top:2px">Income before tax, January to December.</p></div>
       <p style="font-size:15px"><strong>${money(made)}</strong> <span class="sub">of ${target ? money(target) : '–'}</span></p>
     </div>
     <div class="bar"><div style="width:${pct}%"></div></div>
-    <p class="sub">${note} <span class="small">Income before tax, January to December.</span></p>
+    <p class="sub">${note}</p>
   </div>`;
 }
 
@@ -475,7 +477,7 @@ function shortNum(n, isMoney) {
 
 function chartPro(rows, kind = 'income') {
   if (!rows.length) return '<div class="card"><p class="sub">Your chart appears once you log a month.</p></div>';
-  // Each series: an id, a name and a value per month. Income stacks streams; followers and views stack platforms.
+  // Each series: an id, a name and a value per month. Income stacks streams; followers, views and posts stack platforms.
   const all = kind === 'income'
     ? S.streams.map((s) => ({ id: s.id, name: s.name, get: (r) => r.byStream[s.id] || 0 }))
     : S.platforms.map((p) => ({ id: p.id, name: `${platformLabel(p.platform)} ${p.account_name}`, get: (r) => Number(r.byPlatform[p.id]?.[kind] || 0) }));
@@ -485,7 +487,7 @@ function chartPro(rows, kind = 'income') {
   const totals = rows.map((r) => sum(series.map((x) => x.get(r))));
   const isMoney = kind === 'income';
   const fmt = isMoney ? money : int;
-  const what = { income: 'Income', followers: 'Followers at month end', views: 'Views' }[kind];
+  const what = { income: 'Income', followers: 'Followers at month end', views: 'Views', posts: 'Posts published' }[kind];
   const step = niceStep(Math.max(...totals, 1));
   const top = Math.ceil(Math.max(...totals, 1) / step) * step;
   const ticks = [];
@@ -566,6 +568,7 @@ function viewLog(params) {
           <div class="fields">
             <div><label class="field" for="f-${p.id}">Followers at month end</label><input class="inp" id="f-${p.id}" name="f:${p.id}" inputmode="numeric" value="${v?.followers != null ? int(v.followers) : ''}">${b?.followers != null ? `<p class="sub small" style="margin-top:6px">${monthName(before.key)}: ${int(b.followers)}</p>` : ''}</div>
             <div><label class="field" for="v-${p.id}">Views this month</label><input class="inp" id="v-${p.id}" name="v:${p.id}" inputmode="numeric" value="${v?.views != null ? int(v.views) : ''}">${b?.views != null ? `<p class="sub small" style="margin-top:6px">${monthName(before.key)}: ${int(b.views)}</p>` : ''}</div>
+            <div><label class="field" for="p-${p.id}">Posts published this month</label><input class="inp" id="p-${p.id}" name="p:${p.id}" inputmode="numeric" value="${v?.posts != null ? int(v.posts) : ''}">${b?.posts != null ? `<p class="sub small" style="margin-top:6px">${monthName(before.key)}: ${int(b.posts)}</p>` : ''}</div>
           </div>
         </section>`;
       }).join('')}
@@ -615,9 +618,9 @@ async function saveLog(f) {
   const uid = S.session.user.id;
   const { data: m, error } = await sb.from('months').upsert({ user_id: uid, month: `${key}-01` }, { onConflict: 'user_id,month' }).select().single();
   if (error) throw error;
-  const stats = S.platforms.map((p) => ({ month_id: m.id, platform_id: p.id, user_id: uid, followers: num(f.elements[`f:${p.id}`].value), views: num(f.elements[`v:${p.id}`].value) }));
+  const stats = S.platforms.map((p) => ({ month_id: m.id, platform_id: p.id, user_id: uid, followers: num(f.elements[`f:${p.id}`].value), views: num(f.elements[`v:${p.id}`].value), posts: num(f.elements[`p:${p.id}`].value) }));
   const income = S.streams.map((s) => ({ month_id: m.id, stream_id: s.id, user_id: uid, amount: num(f.elements[`i:${s.id}`].value) || 0 }));
-  if (stats.some((r) => (r.followers ?? 0) < 0 || (r.views ?? 0) < 0) || income.some((r) => r.amount < 0)) return toast('Numbers can\'t be negative.', true);
+  if (stats.some((r) => (r.followers ?? 0) < 0 || (r.views ?? 0) < 0 || (r.posts ?? 0) < 0) || income.some((r) => r.amount < 0)) return toast('Numbers can\'t be negative.', true);
   const r1 = await sb.from('platform_stats').upsert(stats, { onConflict: 'month_id,platform_id' });
   if (r1.error) throw r1.error;
   const r2 = await sb.from('stream_income').upsert(income, { onConflict: 'month_id,stream_id' });
@@ -749,7 +752,7 @@ function viewSettings() {
 
   <form data-form="settings" class="page" style="gap:24px;padding:0">
     <section class="card pad">
-      ${head('Platforms', 'The accounts you log followers and views for each month.')}
+      ${head('Platforms', 'The accounts you log followers, views and posts for each month.')}
       <div data-rows="platform">${S.platforms.map((p) => platformRow(p.id, p)).join('')}</div>
       ${addButton('platform')}
       ${saveRow}
@@ -869,10 +872,10 @@ async function saveSettings(f) {
 
 function downloadCsv() {
   const rows = monthRows().slice().reverse();
-  const head = ['Month', ...S.platforms.flatMap((p) => [`${platformLabel(p.platform)} ${p.account_name} followers`, `${platformLabel(p.platform)} ${p.account_name} views`]), ...S.streams.map((s) => s.name), 'Total income', `Tax (${Number(S.profile.tax_rate)}%)`, 'After tax'];
+  const head = ['Month', ...S.platforms.flatMap((p) => [`${platformLabel(p.platform)} ${p.account_name} followers`, `${platformLabel(p.platform)} ${p.account_name} views`, `${platformLabel(p.platform)} ${p.account_name} posts`]), ...S.streams.map((s) => s.name), 'Total income', `Tax (${Number(S.profile.tax_rate)}%)`, 'After tax'];
   const lines = rows.map((r) => [
     r.key,
-    ...S.platforms.flatMap((p) => [r.byPlatform[p.id]?.followers ?? '', r.byPlatform[p.id]?.views ?? '']),
+    ...S.platforms.flatMap((p) => [r.byPlatform[p.id]?.followers ?? '', r.byPlatform[p.id]?.views ?? '', r.byPlatform[p.id]?.posts ?? '']),
     ...S.streams.map((s) => r.byStream[s.id] ?? 0),
     r.total, Math.round((r.total - r.afterTax) * 100) / 100, Math.round(r.afterTax * 100) / 100,
   ]);
@@ -987,7 +990,7 @@ document.addEventListener('click', (e) => {
     }),
     'delete-item': () => {
       const [kind, itemId] = id.split(':');
-      const what = kind === 'platform' ? 'platform and all its logged followers and views' : 'stream and all its logged income';
+      const what = kind === 'platform' ? 'platform and all its logged followers, views and posts' : 'stream and all its logged income';
       if (!confirm(`Delete this ${what}?`)) return;
       busy(el, async () => {
         const { error } = await sb.from(kind === 'platform' ? 'platforms' : 'streams').delete().eq('id', itemId); if (error) throw error;

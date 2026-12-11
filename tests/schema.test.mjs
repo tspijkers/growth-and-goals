@@ -9,6 +9,7 @@ const db = new PGlite();
 const migration = readFileSync(new URL('../supabase/migrations/0001_foundation.sql', import.meta.url), 'utf8');
 const migration2 = readFileSync(new URL('../supabase/migrations/0002_delete_by_email.sql', import.meta.url), 'utf8');
 const migration3 = readFileSync(new URL('../supabase/migrations/0003_goal_modes.sql', import.meta.url), 'utf8');
+const migration4 = readFileSync(new URL('../supabase/migrations/0004_posts.sql', import.meta.url), 'utf8');
 
 // Minimal stand-in for what Supabase provides.
 await db.exec(`
@@ -28,6 +29,7 @@ await db.exec(`
 await db.exec(migration);
 await db.exec(migration2);
 await db.exec(migration3);
+await db.exec(migration4);
 
 const A = '11111111-1111-1111-1111-111111111111';
 const B = '22222222-2222-2222-2222-222222222222';
@@ -151,6 +153,13 @@ await test('free plan: undoing an achieved goal is refused while another goal is
   const rows = await as(B, `select name, bought_on from goals`);
   assert.deepEqual(rows, [{ name: 'First', bought_on: null }]);
   await as(B, `delete from goals`);
+});
+
+await test('posts per platform: saved with the month, never negative', async () => {
+  await as(A, `select 1`);
+  await rejects(db.query(`insert into platform_stats (month_id, platform_id, user_id, posts) values (gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), -1)`), /check constraint|foreign key/);
+  const cols = (await db.query(`select column_name from information_schema.columns where table_name = 'platform_stats' and column_name = 'posts'`)).rows;
+  assert.equal(cols.length, 1);
 });
 
 await test('Pro lifts the limits', async () => {

@@ -68,8 +68,17 @@ export function createClient() {
       }),
     },
     functions: { invoke: async (name, { body }) => { (window.__sent ||= []).push({ name, body }); return { data: { ok: true }, error: null }; } },
-    rpc: async (name) => {
+    rpc: async (name, args = {}) => {
       if (name === 'redeem_pro_code') { db.profiles[0].is_pro = true; return { data: 'ok', error: null }; }
+      if (name === 'join_affiliates') {
+        db.affiliate = { ...(db.affiliate || { code: 'abc12345', signups: 3, sales: 2, waiting: 10, ready: 10, paid: 0 }), payout_name: args.p_name, payout_email: args.p_email.toLowerCase(), country: args.p_country };
+        return { data: db.affiliate.code, error: null };
+      }
+      if (name === 'my_affiliate') return { data: db.affiliate || null, error: null };
+      if (name === 'claim_referral') { (window.__claims ||= []).push(args.p_code); return { data: 'ok', error: null }; }
+      if (name === 'admin_affiliates') return { data: db.adminRows || [], error: null };
+      if (name === 'admin_mark_paid') { const r = db.adminRows.find((x) => x.user_id === args.p_affiliate); const v = r.ready; r.paid_this_year += v; r.ready = 0; return { data: v, error: null }; }
+      if (name === 'admin_set_tax_form') { db.adminRows.find((x) => x.user_id === args.p_affiliate).tax_form_at = args.p_on_file ? '2026-12-11' : null; return { data: null, error: null }; }
       return { data: null, error: null };
     },
     auth: {

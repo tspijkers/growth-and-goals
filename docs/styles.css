@@ -264,3 +264,12 @@ textarea.inp { line-height: 1.5; }
 .pic-field { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .pic-field label.btn:focus-within, .pic-field input:focus-visible + * { outline: 2px solid #2f6fde; }
+
+/* Affiliates */
+.card.refer-card { background: linear-gradient(120deg, #eef8f2 0%, #f5fbf7 60%, #fbf3dc 100%); border-color: #cfe8d9; }
+ol.how { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 1.45; }
+.ref-link { display: flex; gap: 8px; flex-wrap: wrap; }
+.ref-link .inp { flex: 1 1 260px; width: auto; font-weight: 600; }
+.payout-row { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: center; }
+.bad-txt { color: #b3261e; font-weight: 600; }
+.warn-txt { color: #8a5a00; font-weight: 600; }

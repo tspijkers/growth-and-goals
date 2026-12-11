@@ -14,6 +14,8 @@ const migration5 = readFileSync(new URL('../supabase/migrations/0005_payments.sq
 const migration6 = readFileSync(new URL('../supabase/migrations/0006_reminders.sql', import.meta.url), 'utf8');
 const migration7 = readFileSync(new URL('../supabase/migrations/0007_free_one_stream.sql', import.meta.url), 'utf8');
 const migration8 = readFileSync(new URL('../supabase/migrations/0008_deals.sql', import.meta.url), 'utf8');
+// 0009 (goal pictures) only sets up Supabase Storage, which this stand-in doesn't have.
+const migration10 = readFileSync(new URL('../supabase/migrations/0010_affiliates.sql', import.meta.url), 'utf8');
 
 // Minimal stand-in for what Supabase provides.
 await db.exec(`
@@ -39,6 +41,7 @@ await db.exec(migration5);
 await db.exec(migration6);
 await db.exec(migration7);
 await db.exec(migration8);
+await db.exec(migration10);
 
 const A = '11111111-1111-1111-1111-111111111111';
 const B = '22222222-2222-2222-2222-222222222222';
@@ -281,6 +284,52 @@ await test('brand deals: Pro only to add, private to each user', async () => {
   await rejects(as(G, `insert into deals (brand, amount) values ('Adidas', 900)`), /free_limit:deals/);
 });
 
+await test('affiliates: links credit $10 per sale, after 30 days, never on refunds', async () => {
+  const [H, J, K, M] = ['a0000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000004'];
+  for (const [u, e] of [[H, 'hh'], [J, 'jj'], [K, 'kk'], [M, 'mm']]) await db.query(`insert into auth.users (id, email) values ($1, $2)`, [u, `${e}@test.dev`]);
+  const svc = async (sql, params) => { await db.exec('begin; set local role service_role;'); try { const r = (await db.query(sql, params)).rows[0]?.r; await db.exec('commit'); return r; } catch (e) { await db.exec('rollback'); throw e; } };
+  // H joins and gets a code; bad details are refused.
+  await rejects(as(H, `select public.join_affiliates('Hana', 'not-an-email', 'US')`), /check/);
+  const [{ code }] = await as(H, `select public.join_affiliates('Hana Lee', 'Hana@PayPal.test', 'us') as code`);
+  assert.match(code, /^[a-z0-9]{8}$/);
+  const [{ code: again }] = await as(H, `select public.join_affiliates('Hana Lee', 'hana@paypal.test', 'US') as code`);
+  assert.equal(again, code);
+  // Can't refer yourself, can't change who referred you, old accounts can't be claimed.
+  assert.equal((await as(H, `select public.claim_referral($1) as r`, [code]))[0].r, 'self');
+  assert.equal((await as(J, `select public.claim_referral('nope') as r`))[0].r, 'unknown');
+  assert.equal((await as(J, `select public.claim_referral($1) as r`, [code.toUpperCase()]))[0].r, 'ok');
+  assert.equal((await as(J, `select public.claim_referral($1) as r`, [code]))[0].r, 'already');
+  await db.query(`update profiles set created_at = now() - interval '3 days' where id = $1`, [M]);
+  assert.equal((await as(M, `select public.claim_referral($1) as r`, [code]))[0].r, 'too_late');
+  assert.equal((await as(K, `select public.claim_referral($1) as r`, [code]))[0].r, 'ok');
+  // Users can't set referred_by or touch commissions themselves.
+  await rejects(as(M, `update profiles set referred_by = $1`, [H]), /permission denied/);
+  await rejects(as(H, `insert into commissions (affiliate_id, order_id, amount) values ($1, 'x', 999)`, [H]), /permission denied/);
+  // J and K buy; K is refunded. Only J's sale counts.
+  await svc(`select public.record_payment($1, 'aff-1', 29, 'usd') as r`, [J]);
+  await svc(`select public.record_payment($1, 'aff-2', 29, 'usd') as r`, [K]);
+  await svc(`select public.refund_payment('aff-2') as r`);
+  let [{ m }] = await as(H, `select public.my_affiliate() as m`);
+  assert.deepEqual([m.signups, m.sales, Number(m.waiting), Number(m.ready), Number(m.paid)], [2, 1, 10, 0, 0]);
+  // Other users can't see H's details; non-admins can't see the payout list.
+  assert.equal((await as(J, 'select * from affiliates')).length, 0);
+  assert.equal((await as(J, `select public.my_affiliate() as m`))[0].m, null);
+  await rejects(as(H, 'select * from public.admin_affiliates()'), /not_admin/);
+  // 30 days later it is ready; the admin pays it.
+  await db.query(`update commissions set created_at = now() - interval '31 days' where order_id = 'aff-1'`);
+  await db.query(`update profiles set is_admin = true where id = $1`, [M]);
+  const [row] = await as(M, 'select * from public.admin_affiliates() where user_id = $1', [H]);
+  assert.deepEqual([row.payout_email, Number(row.ready), Number(row.earned_this_year), Number(row.sales)], ['hana@paypal.test', 10, 10, 1]);
+  assert.equal(Number((await as(M, `select public.admin_mark_paid($1, 'PP-123') as r`, [H]))[0].r), 10);
+  await rejects(as(M, `select public.admin_mark_paid($1, 'PP-124')`, [H]), /nothing_due/);
+  [{ m }] = await as(H, `select public.my_affiliate() as m`);
+  assert.equal(Number(m.paid), 10);
+  const [r2] = await as(M, 'select * from public.admin_affiliates() where user_id = $1', [H]);
+  assert.equal(Number(r2.paid_this_year), 10);
+  await as(M, 'select public.admin_set_tax_form($1, true)', [H]);
+  assert.ok((await as(M, 'select * from public.admin_affiliates() where user_id = $1', [H]))[0].tax_form_at);
+});
+
 await test('signed-out visitors can do nothing', async () => {
   await db.exec('begin; set local role anon;');
   await rejects(db.query('select * from profiles'), /permission denied/);
@@ -304,7 +353,7 @@ await test('delete needs a request first, then a sign-in from the emailed link',
 
 await test('deleting an account removes all of its data', async () => {
   await as(A, 'select public.delete_my_account()', [], Math.floor(Date.now() / 1000) + 5);
-  for (const t of ['profiles', 'platforms', 'streams', 'goals', 'months', 'stream_income', 'deals']) {
+  for (const t of ['profiles', 'platforms', 'streams', 'goals', 'months', 'stream_income', 'deals', 'affiliates']) {
     const n = (await db.query(`select count(*)::int as n from ${t} where ${t === 'profiles' ? 'id' : 'user_id'} = $1`, [A])).rows[0].n;
     assert.equal(n, 0, t);
   }

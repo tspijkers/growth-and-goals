@@ -101,6 +101,8 @@ async function loadAll() {
   // Brand deals load on their own, so the rest of the app still works if that table isn't there yet.
   const deals = await sb.from('deals').select('*').order('created_at');
   S.deals = deals.error ? [] : deals.data;
+  const aff = await sb.rpc('my_affiliate');
+  S.aff = aff.error ? null : aff.data;
 }
 
 // Goal pictures (Pro) are private files; the app shows them through links that last 12 hours.
@@ -210,7 +212,7 @@ function route() {
   let r = name || 'dashboard';
   if (needsSetup) r = 'setup';
   else if (r === 'setup') r = 'dashboard';
-  const views = { setup: viewSetup, dashboard: viewDashboard, log: viewLog, goals: viewGoals, settings: viewSettings, feedback: viewFeedback, share: viewShare, deals: viewDeals, install: viewInstall, year: viewYear };
+  const views = { setup: viewSetup, dashboard: viewDashboard, log: viewLog, goals: viewGoals, settings: viewSettings, feedback: viewFeedback, share: viewShare, deals: viewDeals, install: viewInstall, year: viewYear, refer: viewRefer, payouts: viewPayouts };
   (views[r] || viewDashboard)(params);
   $('v-app').querySelector('.top').hidden = r === 'setup';
   if (r !== 'setup') renderTop(r);
@@ -1402,6 +1404,136 @@ async function sendYear() {
 }
 
 // ---------------------------------------------------------------------------
+// Affiliates: everyone can share a link and earn $10 per Pro sale
+// ---------------------------------------------------------------------------
+const REF_KEY = 'gig-ref';
+const REF_DAYS = 30;
+function rememberReferral() {
+  const q = new URLSearchParams(location.search);
+  const code = (q.get('ref') || '').trim().toLowerCase();
+  if (!/^[a-z0-9]{6,12}$/.test(code)) return;
+  localStorage.setItem(REF_KEY, JSON.stringify({ code, at: Date.now() }));
+  q.delete('ref');
+  history.replaceState(null, '', `${location.pathname}${q.toString() ? `?${q}` : ''}${location.hash}`);
+}
+async function claimReferral() {
+  let r = null;
+  try { r = JSON.parse(localStorage.getItem(REF_KEY) || 'null'); } catch { /* ignore */ }
+  if (!r) return;
+  localStorage.removeItem(REF_KEY);
+  if (Date.now() - r.at > REF_DAYS * 864e5) return;
+  await sb.rpc('claim_referral', { p_code: r.code }); // the database decides if it counts
+}
+// Commissions are always in US dollars, whatever currency someone tracks in.
+const usd = (n) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: Number(n) % 1 ? 2 : 0 }).format(Number(n) || 0);
+const refLink = () => `https://${SITE}/?ref=${S.aff.code}`;
+
+const COUNTRIES = ['US', 'CA', 'GB', 'AU', 'NZ', 'IE', 'NL', 'BE', 'DE', 'FR', 'ES', 'IT', 'PT', 'AT', 'CH', 'SE', 'NO', 'DK', 'FI', 'PL', 'CZ', 'GR', 'RO', 'HU', 'MX', 'BR', 'AR', 'CL', 'CO', 'PE', 'ZA', 'NG', 'KE', 'EG', 'MA', 'AE', 'SA', 'IL', 'TR', 'IN', 'PK', 'BD', 'PH', 'ID', 'MY', 'SG', 'TH', 'VN', 'JP', 'KR', 'HK', 'TW', 'CN'];
+const countryName = (c) => { try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(c); } catch { return c; } };
+function countrySelect(cur) {
+  const list = [...COUNTRIES.slice(0, 1), ...COUNTRIES.slice(1).sort((a, b) => countryName(a).localeCompare(countryName(b)))];
+  if (cur && !list.includes(cur)) list.push(cur);
+  return `<select class="inp" id="ac" name="country" required><option value="">Choose…</option>${list.map((c) => `<option value="${c}" ${c === cur ? 'selected' : ''}>${esc(countryName(c))}</option>`).join('')}</select>`;
+}
+
+function payoutFields(a) {
+  return `<div class="fields">
+      <div style="flex:2 1 240px"><label class="field" for="an">Full legal name</label><input class="inp" id="an" name="name" required minlength="2" maxlength="100" autocomplete="name" value="${esc(a?.payout_name || '')}"></div>
+      <div style="flex:2 1 240px"><label class="field" for="ae">PayPal email</label><input class="inp" id="ae" name="email" type="email" required autocomplete="email" value="${esc(a?.payout_email || '')}"></div>
+      <div style="flex:1 1 180px"><label class="field" for="ac">Country you live in</label>${countrySelect(a?.country)}</div>
+    </div>`;
+}
+
+function viewRefer() {
+  const back = '<div><a class="btn" href="#/settings">← Back to settings</a></div>';
+  const a = S.aff;
+  const how = `<ol class="how">
+      <li><strong>Share your link</strong> in your bio, a post, or with a friend.</li>
+      <li><strong>They create a free account</strong> through it.</li>
+      <li><strong>When they buy Pro ($29)</strong>, you earn <strong>$10</strong>.</li>
+    </ol>
+    <p class="sub">Paid by PayPal once a month, for sales that are at least 30 days old (after the refund window). A refunded sale doesn't count.</p>`;
+  if (!a) {
+    return main(`<div class="wrap narrow page" style="gap:24px">${back}
+      <div><h1>Earn $10 for every Pro sale</h1><p class="sub" style="margin-top:6px;font-size:15px">Anyone can join. It's free, and you don't need Pro yourself.</p></div>
+      <section class="card pad">${how}</section>
+      <form class="card pad" data-form="affiliate">
+        <h2>Where should we send your money?</h2>
+        ${payoutFields(null)}
+        <p class="sub small">We use your name and country for tax records. US affiliates who earn $2,000 or more in a year will be asked for a W-9 before we pay more; outside the US we may ask for a W-8BEN.</p>
+        <label class="check"><input type="checkbox" name="agree" required> I agree to the <a href="terms.html#affiliates" target="_blank" rel="noopener">affiliate terms</a>, and I'll say I earn from my link when I share it.</label>
+        <div><button class="btn primary" type="submit">Get my link</button></div>
+      </form>
+    </div>`);
+  }
+  const stat = (label, value, note = '', cls = '') => `<div class="card ${cls}"><p class="lbl">${label}</p><p class="big">${value}</p>${note ? `<p class="sub">${note}</p>` : ''}</div>`;
+  main(`<div class="wrap narrow page" style="gap:24px">${back}
+    <div><h1>Your referral link</h1><p class="sub" style="margin-top:6px;font-size:15px">Earn $10 every time someone you invite buys Pro.</p></div>
+    <section class="card pad">
+      <div class="ref-link"><input class="inp" id="ref-link" readonly value="${esc(refLink())}" aria-label="Your referral link"><button class="btn primary" type="button" data-act="ref-copy">Copy</button>${navigator.share ? '<button class="btn" type="button" data-act="ref-share">Share…</button>' : ''}</div>
+      <p class="sub small">When you post it, add something like "#affiliate" or "I earn from this link". The law requires it, and people trust it more.</p>
+    </section>
+    <div class="row-wrap">
+      ${stat('Sign-ups', int(a.signups), 'Accounts made through your link')}
+      ${stat('Pro sales', int(a.sales))}
+      ${stat('Ready to pay', usd(a.ready), 'Sent with the next monthly payout')}
+      ${stat('Waiting', usd(a.waiting), 'Sales from the last 30 days')}
+      ${stat('Paid so far', usd(a.paid), '', 'good')}
+    </div>
+    <section class="card pad"><h2>How it works</h2>${how}</section>
+    <form class="card pad" data-form="affiliate">
+      <h2>Payout details</h2>
+      ${payoutFields(a)}
+      <p class="sub small">US affiliates who earn $2,000 or more in a year will get an email asking for a W-9 before we pay more. Outside the US we may ask for a W-8BEN.</p>
+      <div><button class="btn primary" type="submit">Save details</button></div>
+    </form>
+  </div>`);
+}
+
+// For you: who is owed, and marking payouts as paid.
+async function viewPayouts() {
+  if (!S.profile.is_admin) return go('#/');
+  main('<div class="wrap page"><p class="loading">Loading…</p></div>');
+  const { data, error } = await sb.rpc('admin_affiliates');
+  if (error) return main(`<div class="wrap page"><p class="loading">Couldn't load payouts.</p></div>`);
+  const rows = data || [];
+  const due = sum(rows.map((r) => Number(r.ready)));
+  // The tax-form limit counts what you pay in a calendar year: paid so far plus this payout.
+  const tax = (r) => {
+    const yr = Number(r.paid_this_year) + Number(r.ready);
+    if (r.tax_form_at) return '<span class="up">Tax form on file</span>';
+    if (r.country === 'US' && yr >= 2000) return '<span class="bad-txt">W-9 needed before paying more</span>';
+    if (r.country === 'US' && yr >= 1500) return '<span class="warn-txt">Close to $2,000: ask for a W-9</span>';
+    if (r.country !== 'US' && yr >= 2000) return '<span class="warn-txt">Ask for a W-8BEN</span>';
+    return '<span class="sub">Not needed yet</span>';
+  };
+  main(`<div class="wrap page" style="gap:24px">
+    <div><a class="btn" href="#/settings">← Back to settings</a></div>
+    <div><h1>Affiliate payouts</h1><p class="sub" style="margin-top:6px;font-size:15px">${rows.length} affiliate${rows.length === 1 ? '' : 's'} · ${usd(due)} ready to pay. Only sales at least 30 days old are ready.</p></div>
+    <section class="card pad" style="gap:8px">
+      <h2>Each month</h2>
+      <ol class="how">
+        <li>For each person with money <strong>ready</strong>, send that amount to their <strong>PayPal email</strong> in PayPal.</li>
+        <li>Click <strong>Mark paid</strong> and paste the PayPal transaction ID.</li>
+        <li>If someone shows <strong>W-9 needed</strong>, request a W-9 through your tax-form service first, then tick <strong>Tax form on file</strong>.</li>
+      </ol>
+    </section>
+    ${rows.length ? rows.map((r) => `<div class="card payout-row">
+      <div style="flex:2 1 240px"><p style="font-weight:700">${esc(r.payout_name)}</p>
+        <p class="sub">${esc(r.payout_email)} · ${esc(countryName(r.country))}</p>
+        <p class="sub small">Account: ${esc(r.account_email)} · ${int(r.sales)} sale${Number(r.sales) === 1 ? '' : 's'}</p></div>
+      <div style="flex:1 1 150px"><p class="lbl">Ready</p><p style="font-size:22px;font-weight:700">${usd(r.ready)}</p><p class="sub small">${usd(r.waiting)} waiting</p></div>
+      <div style="flex:1 1 190px"><p class="lbl">Paid this year</p><p class="sub">${usd(r.paid_this_year)}${Number(r.ready) > 0 ? ` · ${usd(Number(r.paid_this_year) + Number(r.ready))} after this payout` : ''}</p><p class="small">${tax(r)}</p></div>
+      <div class="btns" style="flex:1 1 200px;justify-content:flex-end">
+        <button class="btn" type="button" data-act="aff-copy" data-v="${esc(r.payout_email)}">Copy email</button>
+        ${Number(r.ready) > 0 ? `<button class="btn primary" type="button" data-act="aff-paid" data-id="${r.user_id}" data-v="${usd(r.ready)}">Mark paid</button>` : ''}
+        <label class="check small"><input type="checkbox" data-act="aff-tax" data-id="${r.user_id}" ${r.tax_form_at ? 'checked' : ''}> Tax form on file</label>
+      </div>
+    </div>`).join('') : '<div class="card"><p class="sub">No affiliates yet.</p></div>'}
+  </div>`);
+}
+
+// ---------------------------------------------------------------------------
 // The app on your home screen
 // ---------------------------------------------------------------------------
 let installPrompt = null; // Chrome/Android/desktop: the browser's own Install dialog
@@ -1851,6 +1983,14 @@ function viewSettings(params) {
     </section>
   </form>
 
+  <section class="card pad refer-card">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px">
+      ${head('Earn $10 per referral', S.aff ? `${S.aff.sales} Pro sale${S.aff.sales === 1 ? '' : 's'} from your link so far.` : 'Share your link. When someone you invite buys Pro, you get $10 by PayPal.')}
+      <a class="btn ${S.aff ? '' : 'primary'}" href="#/refer">${S.aff ? 'Your link and earnings' : 'Get your link'}</a>
+    </div>
+  </section>
+  ${S.profile.is_admin ? `<section class="card pad">${head('Affiliate payouts', 'Only you see this.')}<div><a class="btn" href="#/payouts">Open payouts</a></div></section>` : ''}
+
   <section class="card pad">
     ${head('Account', '')}
     <div>
@@ -2052,6 +2192,18 @@ document.addEventListener('click', (e) => {
   const act = el.dataset.act;
   const id = el.dataset.id;
   const actions = {
+    'ref-copy': async () => { try { await navigator.clipboard.writeText(refLink()); toast('Link copied.'); } catch { $('ref-link').select(); toast('Press Copy on your keyboard to copy it.'); } },
+    'ref-share': async () => { try { await navigator.share({ text: 'I track my creator growth, income and goals with this. Try it free:', url: refLink() }); } catch { /* closed */ } },
+    'aff-copy': async () => { try { await navigator.clipboard.writeText(el.dataset.v); toast('PayPal email copied.'); } catch { toast(el.dataset.v); } },
+    'aff-paid': () => {
+      const ref = prompt(`Paid ${el.dataset.v} in PayPal? Paste the PayPal transaction ID (optional), then OK.`);
+      if (ref === null) return;
+      busy(el, async () => {
+        const { data, error } = await sb.rpc('admin_mark_paid', { p_affiliate: id, p_reference: ref });
+        if (error) throw error;
+        toast(`Marked $${Number(data).toFixed(2)} as paid.`); viewPayouts();
+      });
+    },
     suggest: () => {
       const boxes = ['s1', 's2', 's3'].map($).filter(Boolean);
       const empty = boxes.find((i) => !i.value.trim());
@@ -2164,6 +2316,10 @@ document.addEventListener('change', (e) => {
   if (act === 'plat-sort') { S.ui.platSort = e.target.value; route(); }
   if (act === 'chart-kind') { S.ui.chart = e.target.value; route(); }
   if (act === 'share-opt') { readShareOptions(); drawShare(); }
+  if (act === 'aff-tax') {
+    sb.rpc('admin_set_tax_form', { p_affiliate: e.target.dataset.id, p_on_file: e.target.checked })
+      .then(({ error }) => { if (error) { toast('Something went wrong. Please try again.', true); e.target.checked = !e.target.checked; } else viewPayouts(); });
+  }
   if (act === 'pick-pic' && e.target.files?.[0]) {
     const box = $('gpic-preview');
     box.classList.add('has-img');
@@ -2239,6 +2395,16 @@ document.addEventListener('submit', (e) => {
       S.ui.buying = null; await loadAll(); toast('Congratulations! Goal reached.'); route();
     },
     settings: () => saveSettings(f),
+    affiliate: async () => {
+      const email = String(d.get('email') || '').trim();
+      const name = String(d.get('name') || '').trim();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast('Enter your PayPal email address.', true);
+      if (name.length < 2) return toast('Enter your full name.', true);
+      const joined = !!S.aff;
+      const { error } = await sb.rpc('join_affiliates', { p_name: name, p_email: email, p_country: String(d.get('country')) });
+      if (error) throw error;
+      await loadAll(); toast(joined ? 'Details saved.' : 'You\'re in! Here\'s your link.'); route();
+    },
     deal: async () => {
       const amount = num(d.get('amount'));
       if (amount == null || amount < 0) return toast('Enter the amount as a number.', true);
@@ -2292,6 +2458,7 @@ async function start() {
   const confirmingDelete = new URLSearchParams(location.search).get('confirm') === 'delete';
   const unsubscribe = new URLSearchParams(location.search).get('unsubscribe');
   if (unsubscribe) return turnOffReminders(unsubscribe);
+  rememberReferral();
 
   sb.auth.onAuthStateChange((_event, session) => {
     setTimeout(async () => {
@@ -2303,7 +2470,7 @@ async function start() {
       if (was === session.user.id && S.profile) return;
       $('main').innerHTML = '<p class="loading">Loading…</p>';
       show('v-app');
-      try { await loadAll(); route(); } catch (e) {
+      try { await claimReferral(); await loadAll(); route(); } catch (e) {
         console.error(e);
         $('main').innerHTML = '<p class="loading">Couldn\'t load your data. Please reload the page.</p>';
       }

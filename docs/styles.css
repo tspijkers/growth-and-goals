@@ -242,3 +242,10 @@ textarea.inp { line-height: 1.5; }
 .get-app-btn:hover { background: #eef4ff; }
 .get-app-x { font: inherit; font-size: 14px; color: rgba(255,255,255,.75); background: none; border: 0; border-radius: 8px; width: 28px; height: 28px; cursor: pointer; flex: none; align-self: flex-start; }
 .get-app-x:hover { background: rgba(255,255,255,.15); color: #fff; }
+
+/* Year in review card on the dashboard */
+.card.year-card { background: linear-gradient(120deg, #e6efff 0%, #f3f6ff 55%, #fbf3dc 100%); border-color: #d3def5; }
+
+/* Year in review carousel preview */
+.carousel { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 4px 2px 12px; }
+.carousel canvas { flex: none; width: 240px; height: auto; border-radius: 14px; scroll-snap-align: start; box-shadow: 0 10px 24px -14px rgba(12,22,51,.6); }

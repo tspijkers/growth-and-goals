@@ -156,7 +156,7 @@ function route() {
   let r = name || 'dashboard';
   if (needsSetup) r = 'setup';
   else if (r === 'setup') r = 'dashboard';
-  const views = { setup: viewSetup, dashboard: viewDashboard, log: viewLog, goals: viewGoals, settings: viewSettings, feedback: viewFeedback, share: viewShare, deals: viewDeals, install: viewInstall };
+  const views = { setup: viewSetup, dashboard: viewDashboard, log: viewLog, goals: viewGoals, settings: viewSettings, feedback: viewFeedback, share: viewShare, deals: viewDeals, install: viewInstall, year: viewYear };
   (views[r] || viewDashboard)(params);
   $('v-app').querySelector('.top').hidden = r === 'setup';
   if (r !== 'setup') renderTop(r);
@@ -394,6 +394,7 @@ function viewDashboard() {
     })()}
   </section>
 
+  ${yearCard()}
   ${dealsCard()}
 
   <section class="section">
@@ -632,7 +633,7 @@ function viewShare() {
   const box = (name, label, checked, extra = '') => `<label class="check" style="color:var(--ink)"><input type="checkbox" data-act="share-opt" name="${name}" ${checked ? 'checked' : ''} ${extra}> ${label}</label>`;
   main(`<div class="wrap page">
     ${back}
-    <div><h1>Share your progress</h1><p class="sub" style="margin-top:6px;font-size:15px">Make a picture of your month for Instagram, TikTok or anywhere else.</p></div>
+    <div><h1>Share your progress</h1><p class="sub" style="margin-top:6px;font-size:15px">Make a picture of your month for Instagram, TikTok or anywhere else. Or <a href="#/year" style="font-weight:600">share your whole year</a>.</p></div>
     <div class="split">
       <div class="card pad share-preview"><canvas id="share-canvas" aria-label="Preview of your share picture"></canvas></div>
       <aside class="card pad" data-form="share">
@@ -874,16 +875,7 @@ async function drawShare() {
   for (const b of blocks) { b.draw(y); y += b.h + gap; }
   c.restore();
 
-  // Footer: the app name and address.
-  if (o.brand) {
-    const fy = H - PB - 64;
-    roundBox(c, P, fy, 64, 64, 18, '#2f6fde');
-    c.save(); c.translate(P + 8, fy + 8); c.scale(2, 2);
-    c.strokeStyle = '#fff'; c.lineWidth = 2.4; c.lineCap = 'round'; c.lineJoin = 'round'; c.stroke(LOGO_PATH);
-    c.restore();
-    c.fillStyle = INK; c.font = SHARE_FONT(700, 32); c.fillText('Growth, Income & Goals', P + 88, fy + 28);
-    c.fillStyle = QUIET; c.font = SHARE_FONT(500, 28); c.fillText(SITE, P + 88, fy + 64);
-  }
+  if (o.brand) shareFooter(c, P, H - PB - 64);
 
   // Notes under the options, and a file ready for sharing.
   const notes = [];
@@ -892,13 +884,31 @@ async function drawShare() {
   if ((o.show.followers || o.show.views) && !tiles.length && !cols.length) notes.push('No followers or views logged for this month.');
   if (o.show.goal && !f.goal) notes.push(isYearly() ? 'Set a yearly goal to show it.' : 'No open goal to show.');
   const note = $('share-note'); if (note) note.textContent = notes.join(' ');
+  await readyToShare(canvas, `my-${o.month}-numbers.png`, `My ${monthName(o.month)} numbers, tracked with Growth, Income & Goals: https://${SITE}`);
+}
+
+// The app name and address at the bottom of a picture.
+function shareFooter(c, P, fy) {
+  roundBox(c, P, fy, 64, 64, 18, '#2f6fde');
+  c.save(); c.translate(P + 8, fy + 8); c.scale(2, 2);
+  c.strokeStyle = '#fff'; c.lineWidth = 2.4; c.lineCap = 'round'; c.lineJoin = 'round'; c.stroke(LOGO_PATH);
+  c.restore();
+  c.fillStyle = '#14171f'; c.font = SHARE_FONT(700, 32); c.fillText('Growth, Income & Goals', P + 88, fy + 28);
+  c.fillStyle = '#5d6472'; c.font = SHARE_FONT(500, 28); c.fillText(SITE, P + 88, fy + 64);
+}
+
+// Keeps the finished picture ready for the Download and Share buttons.
+let shareMeta = { name: 'my-numbers.png', text: '' };
+async function readyToShare(canvas, name, text) {
   shareBlob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
+  shareMeta = { name, text };
   const file = shareFile();
-  $('share-send').hidden = !(file && navigator.canShare?.({ files: [file] }));
+  const send = $('share-send');
+  if (send) send.hidden = !(file && navigator.canShare?.({ files: [file] }));
 }
 
 function shareFile() {
-  return shareBlob ? new File([shareBlob], `my-${S.ui.share.month}-numbers.png`, { type: 'image/png' }) : null;
+  return shareBlob ? new File([shareBlob], shareMeta.name, { type: 'image/png' }) : null;
 }
 
 function downloadShare() {
@@ -915,9 +925,292 @@ async function sendShare() {
   const file = shareFile();
   if (!file) return;
   try {
-    await navigator.share({ files: [file], text: `My ${monthName(S.ui.share.month)} numbers, tracked with Growth, Income & Goals: https://${SITE}` });
+    await navigator.share({ files: [file], text: shareMeta.text });
   } catch (e) {
     if (e?.name !== 'AbortError') toast('Sharing didn\'t work here. Use Download picture instead.', true);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Year in review (Pro): the whole year on one page, plus a picture to share
+// ---------------------------------------------------------------------------
+const loggedYears = () => [...new Set(S.months.map((m) => Number(m.month.slice(0, 4))))].sort((a, b) => b - a);
+// In January the year to look back on is last year; otherwise this year.
+const reviewYear = () => { const ys = loggedYears(); const want = new Date().getMonth() === 0 ? thisYear() - 1 : thisYear(); return ys.includes(want) ? want : ys[0]; };
+
+function yearFacts(year) {
+  const all = monthRows(); // newest first
+  const rows = all.filter((r) => r.key.startsWith(`${year}-`)).reverse(); // January first
+  const before = all.filter((r) => r.key.startsWith(`${year - 1}-`));
+  const total = sum(rows.map((r) => r.total));
+  // Compare like with like: only the calendar months logged in both years (at least 3).
+  const same = rows.filter((r) => before.some((b) => b.key.slice(5) === r.key.slice(5)));
+  const prevSame = before.filter((b) => same.some((r) => r.key.slice(5) === b.key.slice(5)));
+  const prevTotal = same.length >= 3 ? sum(prevSame.map((r) => r.total)) : null;
+  const sameTotal = sum(same.map((r) => r.total));
+  const best = rows.reduce((b, r) => (!b || r.total > b.total ? r : b), null);
+  const streams = S.streams
+    .map((st, i) => ({ name: st.name, v: sum(rows.map((r) => r.byStream[st.id] || 0)), color: COLORS[i % COLORS.length] }))
+    .filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
+  const platforms = S.platforms.map((p) => {
+    const has = (r, k) => r.byPlatform[p.id]?.[k] != null;
+    const withF = rows.filter((r) => has(r, 'followers'));
+    // Start: the last count before this year, or else the first one in it.
+    const base = all.find((r) => r.key < `${year}-01` && has(r, 'followers'));
+    const startF = base ? Number(base.byPlatform[p.id].followers) : withF.length ? Number(withF[0].byPlatform[p.id].followers) : null;
+    const endF = withF.length ? Number(withF[withF.length - 1].byPlatform[p.id].followers) : null;
+    return {
+      p, startF, endF, gained: startF != null && endF != null ? endF - startF : null,
+      views: rows.some((r) => has(r, 'views')) ? sum(rows.map((r) => r.byPlatform[p.id]?.views || 0)) : null,
+      posts: rows.some((r) => has(r, 'posts')) ? sum(rows.map((r) => r.byPlatform[p.id]?.posts || 0)) : null,
+    };
+  });
+  const tot = (k) => (platforms.some((x) => x[k] != null) ? sum(platforms.map((x) => x[k] || 0)) : null);
+  const achieved = S.goals.filter((g) => g.bought_on?.startsWith(`${year}-`)).sort((a, b) => (a.bought_on < b.bought_on ? -1 : 1));
+  const target = Number(S.profile.yearly_target || 0);
+  const paidDeals = S.deals.filter((d) => d.paid_on?.startsWith(`${year}-`));
+  return {
+    year, rows, total, afterTax: sum(rows.map((r) => r.afterTax)), prevTotal, change: prevTotal ? Math.round(((sameTotal - prevTotal) / prevTotal) * 100) : null, sameMonths: same.length,
+    best, streams, platforms, followers: tot('endF'), gained: tot('gained'), views: tot('views'), posts: tot('posts'),
+    achieved, yearly: isYearly() && target ? { target, pct: Math.round((total / target) * 100) } : null,
+    deals: paidDeals.length ? { n: paidDeals.length, v: sum(paidDeals.map((d) => d.amount)) } : null,
+  };
+}
+
+function viewYear(params) {
+  const back = '<div><a class="btn" href="#/">← Back to dashboard</a></div>';
+  if (!isPro()) {
+    return main(`<div class="wrap narrow page">${back}
+      <div><h1>Your year in review</h1><p class="sub" style="margin-top:6px;font-size:15px">Your whole year on one page: total income, your best month, your growth, the goals you reached, and a carousel to post.</p></div>
+      <div class="card pro" style="display:flex;flex-wrap:wrap;align-items:center;gap:16px">${ICON.lock}<div style="flex:1 1 320px"><p style="font-weight:700">Year in review is part of Pro</p><p class="sub">Pro keeps all your history, so it can add up your whole year.</p></div><a class="btn dark" href="#/settings">Get Pro · $29 once</a></div>
+    </div>`);
+  }
+  const years = loggedYears();
+  if (!years.length) return main(`<div class="wrap narrow page">${back}<section class="card pad" style="align-items:flex-start"><h1>Your year in review</h1><p class="sub">Log a month first. Your year fills in from there.</p><a class="btn primary" href="#/log">Log a month</a></section></div>`);
+  const o = (S.ui.year ||= { size: 'post', hide: false, brand: true });
+  const asked = Number(params?.get('y'));
+  o.year = years.includes(asked) ? asked : years.includes(o.year) ? o.year : reviewYear();
+  const f = yearFacts(o.year);
+  const stat = (label, value, note, cls = '') => `<div class="card ${cls}"><p class="lbl">${label}</p><p class="big">${value}</p><p class="sub">${note}</p></div>`;
+  const box = (name, label, checked) => `<label class="check" style="color:var(--ink)"><input type="checkbox" data-act="year-opt" name="${name}" ${checked ? 'checked' : ''}> ${label}</label>`;
+  const months = f.rows.length;
+  main(`<div class="wrap page">
+    ${back}
+    <div class="page-head">
+      <div><h1>Your ${o.year} in review</h1><p class="sub" style="margin-top:6px;font-size:15px">${months} month${months === 1 ? '' : 's'} logged${months < 12 ? ` (${monthName(f.rows[0].key).split(' ')[0]} to ${monthName(f.rows[months - 1].key).split(' ')[0]})` : ''}.</p></div>
+      ${years.length > 1 ? `<div style="min-width:160px"><label class="field" for="year-pick">Year</label><select class="inp" id="year-pick" data-act="year-pick">${years.map((y) => `<option ${y === o.year ? 'selected' : ''}>${y}</option>`).join('')}</select></div>` : ''}
+    </div>
+
+    <div class="row-wrap">
+      ${stat('Total income', money(f.total), f.change != null ? `${change(f.change, '%') || 'Same as'} ${f.change ? 'vs' : ''} ${f.sameMonths < 12 ? 'the same months of ' : ''}${o.year - 1}` : 'Before tax')}
+      ${stat('After tax', money(f.afterTax), `${money(f.total - f.afterTax)} set aside for tax`, 'good')}
+      ${f.best ? stat('Best month', monthName(f.best.key).split(' ')[0], money(f.best.total)) : ''}
+      ${f.deals ? stat('Brand deals paid', money(f.deals.v), `${f.deals.n} deal${f.deals.n === 1 ? '' : 's'}`) : ''}
+    </div>
+
+    ${f.streams.length ? `<section class="section"><h2>Where your income came from</h2><div class="card" style="padding:6px 18px">${f.streams.map((x) => `<div class="muted-row"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${x.color};margin-right:8px"></i>${esc(x.name)}</span><span><strong>${money(x.v)}</strong> <span class="sub">· ${Math.round((x.v / f.total) * 100)}%</span></span></div>`).join('')}</div></section>` : ''}
+
+    <section class="section"><h2>Reach</h2>
+      ${rowCard({ name: 'Total Reach', sub: `All ${S.platforms.length} platform${S.platforms.length === 1 ? '' : 's'}` }, yearCells(f), 'combined')}
+      ${S.platforms.length > 1 ? f.platforms.map((x) => rowCard({ icon: platformIcon(x.p.platform), name: esc(platformLabel(x.p.platform)), sub: esc(x.p.account_name) }, yearCells(x))).join('') : ''}
+    </section>
+
+    ${f.yearly || f.achieved.length ? `<section class="section"><h2>Goals</h2>
+      ${f.yearly ? yearlyCard(monthRows(), o.year, true) : ''}
+      ${f.achieved.map(boughtCard).join('')}
+    </section>` : ''}
+
+    <section class="section"><h2>Share your year as a carousel</h2>
+      <p class="sub" style="margin-top:-4px">Swipeable slides for an Instagram or TikTok carousel. Scroll sideways to see them all.</p>
+      <div class="card pad" style="gap:16px">
+        <div class="carousel" id="year-slides" aria-label="Your year in review slides"></div>
+        <div data-form="year" style="display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center">
+          <div class="chips">${Object.entries(SHARE_SIZES).map(([k, [, , t]]) => `<label class="chip-radio"><input type="radio" name="size" value="${k}" data-act="year-opt" ${k === o.size ? 'checked' : ''}><span class="chip">${t}</span></label>`).join('')}</div>
+          ${box('hide', 'Hide money amounts', o.hide)}
+          ${box('brand', 'Show the app name', o.brand)}
+        </div>
+        <div class="btns">
+          <button class="btn primary" type="button" data-act="year-download">Download all slides</button>
+          <button class="btn" type="button" data-act="year-send" id="year-send" hidden>Share all slides…</button>
+        </div>
+        <p class="sub small">On your phone: tap <strong>Share all slides</strong>, then <strong>Save Images</strong>. In Instagram or TikTok, start a new post and pick them in order.</p>
+      </div>
+    </section>
+  </div>`);
+  drawYearSlides();
+}
+
+function yearCells(x) {
+  const g = x.gained;
+  return [
+    ['Followers now', x.endF ?? x.followers ?? null], ['Gained this year', g],
+    ['Views', x.views], ['Posts', x.posts],
+  ].map(([label, v], i) => [label, v == null ? '–' : i === 1 ? `<span class="${toneOf(v)}">${signOf(v)}${int(Math.abs(v))}</span>` : int(v)]);
+}
+
+// The carousel: one picture per slide, in a darker style than the monthly card.
+let yearFiles = [];
+let yearDrawing = 0;
+async function drawYearSlides() {
+  const holder = $('year-slides');
+  if (!holder || !S.ui.year) return;
+  const run = ++yearDrawing;
+  const o = S.ui.year;
+  const f = yearFacts(o.year);
+  const [W, H] = SHARE_SIZES[o.size];
+  await Promise.all(['500', '600', '700'].map((w) => document.fonts?.load(SHARE_FONT(w, 40)).catch(() => {})));
+  const P = 90; const CW = W - 2 * P;
+  const PT = o.size === 'story' ? 230 : 100; const PB = o.size === 'story' ? 250 : 100;
+  const WHITE = '#ffffff'; const SOFT = 'rgba(255,255,255,.72)'; const GOLD = '#f2c14e'; const UP = '#6fe3a2'; const DOWN = '#ff9b91';
+  const tone = (n) => (n > 0 ? UP : n < 0 ? DOWN : SOFT);
+  const signed = (n, txt) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${txt}`;
+  const mid = (PT + H - PB) / 2;
+  const prevYear = o.year - 1;
+  const bestName = f.best ? MONTHS[Number(f.best.key.slice(5, 7)) - 1] : '';
+
+  // Each slide: a function that draws its content.
+  const slides = [];
+  slides.push((c) => {
+    c.fillStyle = GOLD; c.font = SHARE_FONT(700, 34); c.fillText('MY YEAR IN REVIEW', P, mid - 230);
+    c.fillStyle = WHITE; fitFont(c, String(o.year), 700, 330, CW); c.fillText(String(o.year), P - 8, mid + 80);
+    c.fillStyle = SOFT; c.font = SHARE_FONT(500, 40); c.fillText('Growth · Income · Goals', P, mid + 170);
+  });
+  if (f.rows.length && (!o.hide || f.change != null)) {
+    slides.push((c) => {
+      c.fillStyle = SOFT; c.font = SHARE_FONT(600, 40);
+      c.fillText(o.hide ? `My income vs ${prevYear}` : `I earned in ${o.year}`, P, mid - 150);
+      const big = o.hide ? signed(f.change, `${int(Math.abs(f.change))}%`) : money(f.total);
+      c.fillStyle = o.hide ? tone(f.change) : WHITE; fitFont(c, big, 700, 200, CW); c.fillText(big, P - 4, mid + 40);
+      let y = mid + 130;
+      if (!o.hide && f.change != null) {
+        c.font = SHARE_FONT(700, 38);
+        const t = `${signed(f.change, `${int(Math.abs(f.change))}%`)} vs ${prevYear}`;
+        roundBox(c, P, y - 46, c.measureText(t).width + 48, 64, 32, 'rgba(255,255,255,.12)');
+        c.fillStyle = tone(f.change); c.fillText(t, P + 24, y); y += 90;
+      }
+      if (!o.hide) { c.fillStyle = SOFT; c.font = SHARE_FONT(500, 36); c.fillText(`${money(f.afterTax)} after tax`, P, y); }
+    });
+  }
+  if (f.best) {
+    slides.push((c) => {
+      c.fillStyle = SOFT; c.font = SHARE_FONT(600, 40); c.fillText('My best month', P, mid - 330);
+      c.fillStyle = GOLD; fitFont(c, bestName, 700, 170, CW); c.fillText(bestName, P - 4, mid - 170);
+      if (!o.hide) { c.fillStyle = WHITE; c.font = SHARE_FONT(600, 44); c.fillText(money(f.best.total), P, mid - 95); }
+      // 12 bars, January to December; the best month in gold.
+      const totals = Array.from({ length: 12 }, (_, i) => f.rows.find((r) => Number(r.key.slice(5, 7)) === i + 1)?.total ?? null);
+      const max = Math.max(...totals.filter((v) => v != null), 1);
+      const chartH = 300; const base = mid + 270; const gap = 14; const bw = (CW - gap * 11) / 12;
+      totals.forEach((v, i) => {
+        const x = P + i * (bw + gap);
+        const h = v == null ? 8 : Math.max(12, (v / max) * chartH);
+        roundBox(c, x, base - h, bw, h, Math.min(12, bw / 2), v == null ? 'rgba(255,255,255,.12)' : i === Number(f.best.key.slice(5, 7)) - 1 ? GOLD : 'rgba(255,255,255,.38)');
+        c.fillStyle = SOFT; c.font = SHARE_FONT(600, 26); c.textAlign = 'center'; c.fillText(MONTHS[i][0], x + bw / 2, base + 44); c.textAlign = 'left';
+      });
+    });
+  }
+  const streams = f.streams.slice(0, 5);
+  if (streams.length > 1) {
+    slides.push((c) => {
+      c.fillStyle = SOFT; c.font = SHARE_FONT(600, 40); c.fillText('Where it came from', P, mid - 60 - streams.length * 70);
+      let y = mid - streams.length * 70 + 40;
+      for (const st of streams) {
+        const share = st.v / f.total;
+        const val = o.hide ? `${Math.round(share * 100)}%` : money(st.v);
+        c.font = SHARE_FONT(700, 40); const vw = c.measureText(val).width;
+        c.fillStyle = WHITE; c.textAlign = 'right'; c.fillText(val, P + CW, y); c.textAlign = 'left';
+        fitFont(c, st.name, 600, 40, CW - vw - 30); c.fillText(st.name, P, y);
+        roundBox(c, P, y + 22, CW, 18, 9, 'rgba(255,255,255,.14)');
+        roundBox(c, P, y + 22, Math.max(18, CW * share), 18, 9, st.color);
+        y += 140;
+      }
+    });
+  }
+  const reach = [[f.gained, 'new followers', true], [f.views, 'views'], [f.posts, 'posts']].filter(([v]) => v != null);
+  if (reach.length) {
+    slides.push((c) => {
+      c.fillStyle = SOFT; c.font = SHARE_FONT(600, 40); c.fillText(`My reach in ${o.year}`, P, mid - reach.length * 120 + 20);
+      let y = mid - reach.length * 120 + 180;
+      for (const [v, label, isSigned] of reach) {
+        const t = isSigned ? signed(v, shortNum(Math.abs(v))) : shortNum(v);
+        c.fillStyle = isSigned ? tone(v) : WHITE; c.font = SHARE_FONT(700, 130); c.fillText(t, P - 4, y);
+        const tw = c.measureText(t).width;
+        c.fillStyle = SOFT; c.font = SHARE_FONT(600, 40); c.fillText(label, P + tw + 24, y);
+        y += 240;
+      }
+    });
+  }
+  if (f.yearly || f.achieved.length) {
+    slides.push((c) => {
+      if (f.yearly) {
+        c.fillStyle = SOFT; c.font = SHARE_FONT(600, 40); c.fillText(`My ${o.year} income goal`, P, mid - 170);
+        const t = `${f.yearly.pct}%`;
+        c.fillStyle = f.yearly.pct >= 100 ? GOLD : WHITE; fitFont(c, t, 700, 220, CW); c.fillText(t, P - 6, mid + 40);
+        roundBox(c, P, mid + 90, CW, 30, 15, 'rgba(255,255,255,.14)');
+        roundBox(c, P, mid + 90, Math.max(30, (CW * Math.min(100, f.yearly.pct)) / 100), 30, 15, GOLD);
+        c.fillStyle = SOFT; c.font = SHARE_FONT(500, 38); c.fillText(f.yearly.pct >= 100 ? 'Goal reached!' : 'of the way there', P, mid + 190);
+      } else {
+        const list = f.achieved.slice(0, 4);
+        c.fillStyle = SOFT; c.font = SHARE_FONT(600, 40); c.fillText(f.achieved.length === 1 ? 'Goal reached' : `${f.achieved.length} goals reached`, P, mid - list.length * 70 - 40);
+        let y = mid - list.length * 70 + 80;
+        for (const g of list) {
+          c.beginPath(); c.arc(P + 30, y - 22, 30, 0, Math.PI * 2); c.fillStyle = GOLD; c.fill();
+          c.strokeStyle = '#13244f'; c.lineWidth = 7; c.lineCap = 'round'; c.lineJoin = 'round';
+          c.beginPath(); c.moveTo(P + 16, y - 22); c.lineTo(P + 26, y - 11); c.lineTo(P + 45, y - 34); c.stroke();
+          c.fillStyle = WHITE; fitFont(c, g.name, 700, 64, CW - 90); c.fillText(g.name, P + 86, y);
+          y += 140;
+        }
+      }
+    });
+  }
+  slides.push((c) => {
+    c.fillStyle = WHITE; fitFont(c, `On to ${o.year + 1}`, 700, 150, CW); c.fillText(`On to ${o.year + 1}`, P - 4, mid - 20);
+    c.fillStyle = GOLD; c.font = SHARE_FONT(700, 150); c.fillText('→', P, mid + 150);
+    if (o.brand) { c.fillStyle = SOFT; c.font = SHARE_FONT(500, 36); c.fillText('Tracked with Growth, Income & Goals', P, mid + 260); c.fillStyle = WHITE; c.font = SHARE_FONT(600, 36); c.fillText(SITE, P, mid + 310); }
+  });
+
+  // Draw every slide with the same background, page number and corner logo.
+  const canvases = slides.map((draw, i) => {
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const c = cv.getContext('2d');
+    const bg = c.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#0c1633'); bg.addColorStop(0.6, '#13244f'); bg.addColorStop(1, '#1c46a0');
+    c.fillStyle = bg; c.fillRect(0, 0, W, H);
+    const glow = c.createRadialGradient(W * 0.85, H * 0.12, 0, W * 0.85, H * 0.12, W * 0.7);
+    glow.addColorStop(0, 'rgba(242,193,78,.22)'); glow.addColorStop(1, 'rgba(242,193,78,0)');
+    c.fillStyle = glow; c.fillRect(0, 0, W, H);
+    c.fillStyle = SOFT; c.font = SHARE_FONT(600, 28); c.textAlign = 'right'; c.fillText(`${i + 1} / ${slides.length}`, W - P, PT - 30); c.textAlign = 'left';
+    if (o.brand && i < slides.length - 1) { // the last slide names the app itself
+      roundBox(c, P, H - PB + 6, 52, 52, 15, '#2f6fde');
+      c.save(); c.translate(P + 6, H - PB + 12); c.scale(1.67, 1.67); c.strokeStyle = '#fff'; c.lineWidth = 2.4; c.lineCap = 'round'; c.lineJoin = 'round'; c.stroke(LOGO_PATH); c.restore();
+      c.fillStyle = SOFT; c.font = SHARE_FONT(600, 26); c.fillText('Growth, Income & Goals', P + 68, H - PB + 42);
+    }
+    if (i === 0) { c.fillStyle = WHITE; c.font = SHARE_FONT(700, 32); c.textAlign = 'right'; c.fillText('Swipe →', W - P, H - PB + 42); c.textAlign = 'left'; }
+    draw(c);
+    return cv;
+  });
+  if (run !== yearDrawing) return; // a newer draw started
+  holder.replaceChildren(...canvases.map((cv, i) => { cv.setAttribute('aria-label', `Slide ${i + 1} of ${canvases.length}`); return cv; }));
+  const blobs = await Promise.all(canvases.map((cv) => new Promise((res) => cv.toBlob(res, 'image/png'))));
+  if (run !== yearDrawing) return;
+  yearFiles = blobs.map((b, i) => new File([b], `my-${o.year}-in-review-${i + 1}.png`, { type: 'image/png' }));
+  const send = $('year-send');
+  if (send) send.hidden = !navigator.canShare?.({ files: yearFiles });
+}
+
+async function downloadYear() {
+  for (const file of yearFiles) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    await new Promise((r) => setTimeout(r, 350)); // browsers drop downloads fired all at once
+  }
+}
+
+async function sendYear() {
+  try {
+    await navigator.share({ files: yearFiles, text: `My ${S.ui.year.year} in review, tracked with Growth, Income & Goals: https://${SITE}` });
+  } catch (e) {
+    if (e?.name !== 'AbortError') toast('Sharing didn\'t work here. Use Download all slides instead.', true);
   }
 }
 
@@ -1001,6 +1294,16 @@ function dealSummary() {
     unpaid, overdue, paidYear,
     owed: sum(unpaid.map((d) => d.amount)), late: sum(overdue.map((d) => d.amount)), paid: sum(paidYear.map((d) => d.amount)),
   };
+}
+
+// December and January: point people to their year in review.
+function yearCard() {
+  const m = new Date().getMonth();
+  if ((m !== 11 && m !== 0) || !S.months.length) return '';
+  const y = reviewYear();
+  return `<section class="card year-card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
+    <div><p style="font-weight:700">Your ${y} in review</p><p class="sub">Your whole year on one page, plus a carousel to post.</p></div>
+    <a class="btn ${isPro() ? 'primary' : ''}" href="#/year">See your year</a></section>`;
 }
 
 function dealsCard() {
@@ -1635,6 +1938,8 @@ document.addEventListener('click', (e) => {
       route();
     },
     'share-download': downloadShare,
+    'year-download': downloadYear,
+    'year-send': sendYear,
     'share-send': sendShare,
     signout: () => sb.auth.signOut(),
     'delete-request': () => busy(el, requestDelete),
@@ -1656,6 +1961,12 @@ document.addEventListener('change', (e) => {
   if (act === 'plat-sort') { S.ui.platSort = e.target.value; route(); }
   if (act === 'chart-kind') { S.ui.chart = e.target.value; route(); }
   if (act === 'share-opt') { readShareOptions(); drawShare(); }
+  if (act === 'year-pick') go(`#/year?y=${e.target.value}`);
+  if (act === 'year-opt') {
+    const box = document.querySelector('[data-form="year"]');
+    Object.assign(S.ui.year, { size: box.querySelector('[name="size"]:checked').value, hide: box.querySelector('[name="hide"]').checked, brand: box.querySelector('[name="brand"]').checked });
+    drawYearSlides();
+  }
   if (act === 'platform-pick') { const o = document.querySelector('[data-other]'); o.hidden = e.target.value !== 'Other'; if (!o.hidden) $('pother').focus(); }
   if (act === 'plat-select') { const o = e.target.closest('.set-row').querySelector('[data-other]'); o.hidden = e.target.value !== 'Other'; if (!o.hidden) o.querySelector('input').focus(); }
   if (act === 'reminders') busy(e.target, async () => {

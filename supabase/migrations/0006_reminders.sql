@@ -1,4 +1,4 @@
--- Growth, Income & Goals: a reminder email on the 1st to log last month.
+-- CreatorTrack: a reminder email on the 1st to log last month.
 -- Run once in the Supabase SQL editor, after 0005_payments.sql.
 --
 -- The "reminders" Edge Function sends the emails. It calls these functions

@@ -1,4 +1,4 @@
-// Growth, Income & Goals: the whole app in one file.
+// CreatorTrack: the whole app in one file.
 // Screens: setup, dashboard, log a month, goals, settings (hash routes).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
@@ -201,7 +201,7 @@ function goalProgress(rows) {
 // ---------------------------------------------------------------------------
 function renderTop(route) {
   $('top').innerHTML = `
-    <a class="brand" href="#/"><span class="brand-mark">${ICON.logo}</span>Growth, Income &amp; Goals</a>
+    <a class="brand" href="#/"><span class="brand-mark">${ICON.logo}</span>CreatorTrack</a>
     <nav class="menu" aria-label="Main">
       <a href="#/" class="${route === 'dashboard' ? 'on' : ''}" ${route === 'dashboard' ? 'aria-current="page"' : ''}>Dashboard</a>
       <a href="#/deals" class="${route === 'deals' ? 'on' : ''}" ${route === 'deals' ? 'aria-current="page"' : ''}>Brand Deal/UGC Manager</a>
@@ -249,7 +249,7 @@ function viewFeedback(params) {
   const kind = FEEDBACK_KINDS.some(([k]) => k === params.get('kind')) ? params.get('kind') : 'idea';
   main(`<div class="wrap narrow page">
     <div><a class="btn" href="#/">← Back to dashboard</a></div>
-    <div><h1>Help make this better</h1><p class="sub" style="margin-top:6px;font-size:15px">What would make Growth, Income &amp; Goals more useful for you? Big or small, I'd love to hear it.</p></div>
+    <div><h1>Help make this better</h1><p class="sub" style="margin-top:6px;font-size:15px">What would make CreatorTrack more useful for you? Big or small, I'd love to hear it.</p></div>
     <form class="card pad" data-form="feedback">
       <fieldset style="border:0;margin:0;padding:0"><legend class="field" style="font-size:13px;font-weight:600;margin-bottom:8px">What is it about?</legend>
         <div class="chips">${FEEDBACK_KINDS.map(([k, t]) => `<label class="chip-radio"><input type="radio" name="kind" value="${k}" ${k === kind ? 'checked' : ''}><span class="chip">${t}</span></label>`).join('')}</div>
@@ -269,7 +269,7 @@ function viewSetup() {
   main(`
   <div class="wrap" style="max-width: 640px">
   <form class="page" data-form="setup" style="gap: 20px">
-    <div class="brand" style="margin-top: 8px"><span class="brand-mark">${ICON.logo}</span>Growth, Income &amp; Goals</div>
+    <div class="brand" style="margin-top: 8px"><span class="brand-mark">${ICON.logo}</span>CreatorTrack</div>
     <div>
       <h1>Let's set up your tracker</h1>
       <p class="sub" style="margin-top: 8px; font-size: 16px">Two quick steps. You can change all of this later in Settings.</p>
@@ -1007,7 +1007,7 @@ async function drawShare() {
   if ((o.show.followers || o.show.views) && !tiles.length && !cols.length) notes.push('No followers or views logged for this month.');
   if (o.show.goal && !f.goal) notes.push(isYearly() ? 'Set a yearly goal to show it.' : 'No open goal to show.');
   const note = $('share-note'); if (note) note.textContent = notes.join(' ');
-  await readyToShare(canvas, `my-${o.month}-numbers.png`, `My ${monthName(o.month)} numbers, tracked with Growth, Income & Goals: https://${SITE}`);
+  await readyToShare(canvas, `my-${o.month}-numbers.png`, `My ${monthName(o.month)} numbers, tracked with CreatorTrack: https://${SITE}`);
 }
 
 // The app name and address at the bottom of a picture.
@@ -1016,7 +1016,7 @@ function shareFooter(c, P, fy, t = SHARE_THEMES.classic) {
   c.save(); c.translate(P + 8, fy + 8); c.scale(2, 2);
   c.strokeStyle = '#fff'; c.lineWidth = 2.4; c.lineCap = 'round'; c.lineJoin = 'round'; c.stroke(LOGO_PATH);
   c.restore();
-  c.fillStyle = t.ink; c.font = SHARE_FONT(700, 32); c.fillText('Growth, Income & Goals', P + 88, fy + 28);
+  c.fillStyle = t.ink; c.font = SHARE_FONT(700, 32); c.fillText('CreatorTrack', P + 88, fy + 28);
   c.fillStyle = t.quiet; c.font = SHARE_FONT(500, 28); c.fillText(SITE, P + 88, fy + 64);
 }
 
@@ -1358,7 +1358,7 @@ async function drawYearSlides() {
   slides.push((c) => {
     c.fillStyle = WHITE; fitFont(c, `On to ${o.year + 1}`, 700, 150, CW); c.fillText(`On to ${o.year + 1}`, P - 4, mid - 20);
     c.fillStyle = GOLD; c.font = SHARE_FONT(700, 150); c.fillText('→', P, mid + 150);
-    { c.fillStyle = SOFT; c.font = SHARE_FONT(500, 36); c.fillText('Tracked with Growth, Income & Goals', P, mid + 260); c.fillStyle = WHITE; c.font = SHARE_FONT(600, 36); c.fillText(SITE, P, mid + 310); }
+    { c.fillStyle = SOFT; c.font = SHARE_FONT(500, 36); c.fillText('Tracked with CreatorTrack', P, mid + 260); c.fillStyle = WHITE; c.font = SHARE_FONT(600, 36); c.fillText(SITE, P, mid + 310); }
   });
 
   // Draw every slide with the same background, page number and corner logo.
@@ -1370,7 +1370,7 @@ async function drawYearSlides() {
     if (i < slides.length - 1) { // the last slide names the app itself
       roundBox(c, P, H - PB + 6, 52, 52, 15, '#2f6fde');
       c.save(); c.translate(P + 6, H - PB + 12); c.scale(1.67, 1.67); c.strokeStyle = '#fff'; c.lineWidth = 2.4; c.lineCap = 'round'; c.lineJoin = 'round'; c.stroke(LOGO_PATH); c.restore();
-      c.fillStyle = SOFT; c.font = SHARE_FONT(600, 26); c.fillText('Growth, Income & Goals', P + 68, H - PB + 42);
+      c.fillStyle = SOFT; c.font = SHARE_FONT(600, 26); c.fillText('CreatorTrack', P + 68, H - PB + 42);
     }
     if (i === 0) { c.fillStyle = WHITE; c.font = SHARE_FONT(700, 32); c.textAlign = 'right'; c.fillText('Swipe →', W - P, H - PB + 42); c.textAlign = 'left'; }
     draw(c);
@@ -1396,7 +1396,7 @@ async function downloadYear() {
 
 async function sendYear() {
   try {
-    await navigator.share({ files: yearFiles, text: `My ${S.ui.year.year} in review, tracked with Growth, Income & Goals: https://${SITE}` });
+    await navigator.share({ files: yearFiles, text: `My ${S.ui.year.year} in review, tracked with CreatorTrack: https://${SITE}` });
   } catch (e) {
     if (e?.name !== 'AbortError') toast('Sharing didn\'t work here. Use Download all slides instead.', true);
   }
@@ -1588,7 +1588,7 @@ function viewInstall() {
       ${step(3, 'Tap <strong>Install app</strong> (or <strong>Add to Home screen</strong>), then <strong>Install</strong>.')}
     </section>`;
   main(`<div class="wrap narrow page">${back}
-    <div><h1>Get the app</h1><p class="sub" style="margin-top:6px;font-size:15px">Put Growth, Income &amp; Goals on your home screen. It opens full screen, like any other app. Nothing to download from an app store.</p></div>
+    <div><h1>Get the app</h1><p class="sub" style="margin-top:6px;font-size:15px">Put CreatorTrack on your home screen. It opens full screen, like any other app. Nothing to download from an app store.</p></div>
     ${isInstalled() ? '<section class="card good"><p style="font-weight:600">You\'re using the app. All set!</p></section>' : ''}
     ${!isInstalled() && installPrompt ? '<section class="card pad" style="align-items:flex-start"><h2>Install in one tap</h2><p class="sub">Your browser can add the app for you.</p><button class="btn primary" type="button" data-act="install-now">Install the app</button></section>' : ''}
     ${isIOS() ? ios + android : android + ios}
@@ -2161,7 +2161,7 @@ async function requestDelete() {
 
 function showDeleteConfirm() {
   $('message-box').innerHTML = `
-    <div class="brand"><span class="brand-mark">${ICON.logo}</span>Growth, Income &amp; Goals</div>
+    <div class="brand"><span class="brand-mark">${ICON.logo}</span>CreatorTrack</div>
     <h1>Delete your account?</h1>
     <p class="sub">This removes your account and all your months, goals and settings for good. It can't be undone.</p>
     <div class="btns" style="flex-direction:column">
@@ -2190,7 +2190,7 @@ async function confirmDelete(btn) {
   }
   await sb.auth.signOut();
   history.replaceState(null, '', location.pathname);
-  $('message-box').innerHTML = `<div class="brand"><span class="brand-mark">${ICON.logo}</span>Growth, Income &amp; Goals</div><h1>Your account is deleted</h1><p class="sub">All your data has been removed. Thanks for trying Growth, Income &amp; Goals.</p>`;
+  $('message-box').innerHTML = `<div class="brand"><span class="brand-mark">${ICON.logo}</span>CreatorTrack</div><h1>Your account is deleted</h1><p class="sub">All your data has been removed. Thanks for trying CreatorTrack.</p>`;
   show('v-message');
 }
 
@@ -2199,8 +2199,8 @@ async function confirmDelete(btn) {
 // ---------------------------------------------------------------------------
 async function turnOffReminders(token) {
   const box = (title, text) => {
-    $('message-box').innerHTML = `<div class="brand"><span class="brand-mark">${ICON.logo}</span>Growth, Income &amp; Goals</div>
-      <h1>${title}</h1><p class="sub">${text}</p><a class="btn" href="${location.pathname}">Open Growth, Income &amp; Goals</a>`;
+    $('message-box').innerHTML = `<div class="brand"><span class="brand-mark">${ICON.logo}</span>CreatorTrack</div>
+      <h1>${title}</h1><p class="sub">${text}</p><a class="btn" href="${location.pathname}">Open CreatorTrack</a>`;
     show('v-message');
   };
   box('One moment…', 'Turning off your monthly reminders.');
@@ -2324,7 +2324,7 @@ document.addEventListener('click', (e) => {
       installPrompt.prompt();
       const { outcome } = await installPrompt.userChoice;
       installPrompt = null;
-      if (outcome === 'accepted') toast('Installed. Find Growth & Goals on your home screen.');
+      if (outcome === 'accepted') toast('Installed. Find CreatorTrack on your home screen.');
       route();
     },
     'share-download': downloadShare,

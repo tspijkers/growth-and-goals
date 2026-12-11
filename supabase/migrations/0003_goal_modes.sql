@@ -1,4 +1,4 @@
--- Growth, Income & Goals: yearly income goal, and undoing an achieved goal.
+-- CreatorTrack: yearly income goal, and undoing an achieved goal.
 -- Run once in the Supabase SQL editor, after 0002_delete_by_email.sql.
 
 -- How someone tracks goals: 'items' (save for things, as before) or

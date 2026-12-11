@@ -1,4 +1,4 @@
--- Growth, Income & Goals: send the reminder email on the 1st of every month.
+-- CreatorTrack: send the reminder email on the 1st of every month.
 -- Run once in the Supabase SQL editor, AFTER 0006_reminders.sql and after the
 -- "reminders" Edge Function is deployed.
 --

@@ -13,7 +13,7 @@
 //   POST, same header, body {"test_to": "…"}  send one sample email, nothing saved
 //   POST ?unsub=<token>                      one-click unsubscribe from a mail app
 const SITE = 'https://track.tommyspijkers.com';
-const FROM = 'Growth, Income & Goals <track@mail.tommyspijkers.com>';
+const FROM = 'CreatorTrack <track@mail.tommyspijkers.com>';
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 function serviceKey() {
@@ -64,7 +64,7 @@ function email(to: string, token: string, key: string) {
       <tr><td style="padding:32px 32px 8px 32px;font-family:${font};">
         <table role="presentation" cellpadding="0" cellspacing="0"><tr>
           <td style="width:30px;height:30px;background:#2f6fde;border-radius:9px;text-align:center;vertical-align:middle;color:#ffffff;font-size:16px;font-weight:700;line-height:30px;">&#8599;</td>
-          <td style="padding-left:10px;font-size:15px;font-weight:700;color:#14171f;">Growth, Income &amp; Goals</td>
+          <td style="padding-left:10px;font-size:15px;font-weight:700;color:#14171f;">CreatorTrack</td>
         </tr></table>
       </td></tr>
       <tr><td style="padding:20px 32px 0 32px;font-family:${font};">
@@ -80,7 +80,7 @@ function email(to: string, token: string, key: string) {
         <p style="margin:0;font-size:13px;line-height:1.6;color:#5d6472;">Good month? Use <strong>Share my progress</strong> on your dashboard to make a picture of it for your socials.</p>
       </td></tr>
     </table>
-    <p style="margin:16px 0 0 0;max-width:480px;font-family:${font};font-size:12px;line-height:1.6;color:#8a909c;">You get this on the 1st of each month because monthly reminders are on. <a href="${offUrl}" style="color:#8a909c;">Turn off reminders</a><br>Growth, Income &amp; Goals &middot; <a href="${SITE}" style="color:#8a909c;">track.tommyspijkers.com</a></p>
+    <p style="margin:16px 0 0 0;max-width:480px;font-family:${font};font-size:12px;line-height:1.6;color:#8a909c;">You get this on the 1st of each month because monthly reminders are on. <a href="${offUrl}" style="color:#8a909c;">Turn off reminders</a><br>CreatorTrack &middot; <a href="${SITE}" style="color:#8a909c;">track.tommyspijkers.com</a></p>
   </td></tr>
 </table>
 </body></html>`;

@@ -1,4 +1,4 @@
--- Growth, Income & Goals: paid brand deals count as income.
+-- CreatorTrack: paid brand deals count as income.
 -- Run once in the Supabase SQL editor, after 0010_affiliates.sql.
 --
 -- When a deal is marked paid, the app adds it to a revenue stream:

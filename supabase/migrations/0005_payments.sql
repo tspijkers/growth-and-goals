@@ -1,4 +1,4 @@
--- Growth, Income & Goals: Pro purchases through Stripe (Managed Payments).
+-- CreatorTrack: Pro purchases through Stripe (Managed Payments).
 -- Run once in the Supabase SQL editor, after 0004_posts.sql.
 --
 -- The stripe-webhook Edge Function calls these with the service role key.

@@ -44,7 +44,7 @@ Deno.serve(async (req) => {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      from: Deno.env.get('FEEDBACK_FROM') || 'Growth, Income & Goals <track@mail.tommyspijkers.com>',
+      from: Deno.env.get('FEEDBACK_FROM') || 'CreatorTrack <track@mail.tommyspijkers.com>',
       to: [to],
       reply_to: user.email,
       subject: `${label} from ${user.email}`,

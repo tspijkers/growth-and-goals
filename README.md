@@ -1,4 +1,4 @@
-# Growth, Income & Goals
+# CreatorTrack
 
 A tracker where creators log their monthly platform stats and income by hand and fund their goals with after-tax money. Free to use, with a one-time $49 Pro upgrade ($39 through an affiliate link) or a Pro code.
 
@@ -60,7 +60,7 @@ Needs your domain, so do this once the product name is chosen.
 2. Create an **API key** (sending access).
 3. In Supabase, **Authentication → Emails → SMTP Settings**, turn on custom SMTP:
    - Host `smtp.resend.com`, port `465`, username `resend`, password = the API key
-   - Sender email e.g. `login@yourdomain.com`, sender name `Growth, Income & Goals`
+   - Sender email e.g. `login@yourdomain.com`, sender name `CreatorTrack`
 4. Optional: in **Authentication → Emails → Templates**, edit the "Magic Link" email text.
 
 ## Making Pro codes

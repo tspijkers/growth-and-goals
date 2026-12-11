@@ -1,4 +1,4 @@
--- Growth, Income & Goals: affiliate program.
+-- CreatorTrack: affiliate program.
 -- Run once in the Supabase SQL editor, after 0009_goal_pictures.sql.
 --
 -- How it works:

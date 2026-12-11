@@ -1,4 +1,4 @@
--- Growth, Income & Goals: the free plan tracks 1 revenue stream (was 3).
+-- CreatorTrack: the free plan tracks 1 revenue stream (was 3).
 -- Run once in the Supabase SQL editor, after 0006_reminders.sql.
 --
 -- Only adding a new stream is checked, so free accounts that already have

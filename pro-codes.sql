@@ -1,4 +1,4 @@
--- Growth, Income & Goals: Pro codes for giveaways
+-- CreatorTrack: Pro codes for giveaways
 --
 -- How to use: Supabase > SQL Editor > New query. Copy ONE block below,
 -- change the numbers or note if you like, and click Run.

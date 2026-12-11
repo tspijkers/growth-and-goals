@@ -1,4 +1,4 @@
--- Growth, Income & Goals: brand-deal log (Pro). Who owes you what, and when.
+-- CreatorTrack: brand-deal log (Pro). Who owes you what, and when.
 -- Run once in the Supabase SQL editor, after 0007_free_one_stream.sql.
 
 create table public.deals (

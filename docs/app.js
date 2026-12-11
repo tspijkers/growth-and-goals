@@ -159,6 +159,10 @@ async function shrinkImage(file, max = 1200) {
 }
 
 const isPro = () => !!S.profile?.is_pro;
+// Pro is $49 once; accounts that signed up through an affiliate link pay $39.
+const PRO_PRICE = 49, PRO_PRICE_REFERRED = 39;
+const isReferred = () => !!S.profile?.referred_by;
+const proPrice = () => (isReferred() ? PRO_PRICE_REFERRED : PRO_PRICE);
 const money = (n) => new Intl.NumberFormat('en-US', { style: 'currency', currency: S.profile?.currency || 'USD', maximumFractionDigits: 0 }).format(Math.round(n || 0));
 const currencySymbol = () => (new Intl.NumberFormat('en-US', { style: 'currency', currency: S.profile?.currency || 'USD' }).formatToParts(0).find((x) => x.type === 'currency') || {}).value || '';
 const taxRate = () => Number(S.profile?.tax_rate || 0) / 100;
@@ -487,7 +491,7 @@ function perThousandRow(last, prev) {
     return `<div class="card"><p class="lbl">${label}</p><p class="big">${now != null ? moneyCents(now) : '–'}</p><p class="sub">${note}</p></div>`;
   };
   if (!isPro()) {
-    return `<div class="card pro" style="display:flex;flex-wrap:wrap;align-items:center;gap:16px">${ICON.lock}<div style="flex:1 1 320px"><p style="font-weight:700">What do 1,000 views earn you?</p><p class="sub">Pro shows your earnings per 1,000 views and per 1,000 followers, every month.</p></div><a class="btn dark" href="#/settings">Get Pro · $29 once</a></div>`;
+    return `<div class="card pro" style="display:flex;flex-wrap:wrap;align-items:center;gap:16px">${ICON.lock}<div style="flex:1 1 320px"><p style="font-weight:700">What do 1,000 views earn you?</p><p class="sub">Pro shows your earnings per 1,000 views and per 1,000 followers, every month.</p></div><a class="btn dark" href="#/settings">Get Pro · ${'$'}${proPrice()} once</a></div>`;
   }
   return `<div class="section-head" style="margin-top:6px"><p class="lbl">Earnings per 1,000${scope ? ` · ${scope.toLowerCase()}` : ''}</p></div>
     <div class="row-wrap">${card('views', 'Per 1,000 views')}${card('followers', 'Per 1,000 followers')}</div>`;
@@ -650,7 +654,7 @@ function chartLocked() {
       ${ICON.lock}
       <p style="margin:8px 0 4px;font-size:17px;font-weight:700">Charts are part of Pro</p>
       <p class="sub" style="margin-bottom:16px">See every stream, month by month, for all your history.</p>
-      <a class="btn dark" href="#/settings">Get Pro · $29 once</a>
+      <a class="btn dark" href="#/settings">Get Pro · ${'$'}${proPrice()} once</a>
     </div></div>
   </div>`;
 }
@@ -1103,7 +1107,7 @@ function viewYear(params) {
   if (!isPro()) {
     return main(`<div class="wrap narrow page">${back}
       <div><h1>Your year in review</h1><p class="sub" style="margin-top:6px;font-size:15px">Your whole year on one page: total income, your best month, your growth, the goals you reached, and a carousel to post.</p></div>
-      <div class="card pro" style="display:flex;flex-wrap:wrap;align-items:center;gap:16px">${ICON.lock}<div style="flex:1 1 320px"><p style="font-weight:700">Year in review is part of Pro</p><p class="sub">Pro keeps all your history, so it can add up your whole year.</p></div><a class="btn dark" href="#/settings">Get Pro · $29 once</a></div>
+      <div class="card pro" style="display:flex;flex-wrap:wrap;align-items:center;gap:16px">${ICON.lock}<div style="flex:1 1 320px"><p style="font-weight:700">Year in review is part of Pro</p><p class="sub">Pro keeps all your history, so it can add up your whole year.</p></div><a class="btn dark" href="#/settings">Get Pro · ${'$'}${proPrice()} once</a></div>
     </div>`);
   }
   const years = loggedYears();
@@ -1445,7 +1449,7 @@ function viewRefer() {
   const how = `<ol class="how">
       <li><strong>Share your link</strong> in your bio, a post, or with a friend.</li>
       <li><strong>They create a free account</strong> through it.</li>
-      <li><strong>When they buy Pro ($29)</strong>, you earn <strong>$10</strong>.</li>
+      <li><strong>When they buy Pro</strong>, they pay <strong>$${PRO_PRICE_REFERRED}</strong> instead of $${PRO_PRICE}, and you earn <strong>$10</strong>.</li>
     </ol>
     <p class="sub">Paid by PayPal once a month, for sales that are at least 30 days old (after the refund window). A refunded sale doesn't count.</p>`;
   if (!a) {
@@ -1463,7 +1467,7 @@ function viewRefer() {
   }
   const stat = (label, value, note = '', cls = '') => `<div class="card ${cls}"><p class="lbl">${label}</p><p class="big">${value}</p>${note ? `<p class="sub">${note}</p>` : ''}</div>`;
   main(`<div class="wrap narrow page" style="gap:24px">${back}
-    <div><h1>Your referral link</h1><p class="sub" style="margin-top:6px;font-size:15px">Earn $10 every time someone you invite buys Pro.</p></div>
+    <div><h1>Your referral link</h1><p class="sub" style="margin-top:6px;font-size:15px">Earn $10 every time someone you invite buys Pro. They get $${PRO_PRICE - PRO_PRICE_REFERRED} off too.</p></div>
     <section class="card pad">
       <div class="ref-link"><input class="inp" id="ref-link" readonly value="${esc(refLink())}" aria-label="Your referral link"><button class="btn primary" type="button" data-act="ref-copy">Copy</button>${navigator.share ? '<button class="btn" type="button" data-act="ref-share">Share…</button>' : ''}</div>
       <p class="sub small">When you post it, add something like "#affiliate" or "I earn from this link". The law requires it, and people trust it more.</p>
@@ -1710,7 +1714,7 @@ function viewDeals() {
   if (!isPro()) {
     return main(`<div class="wrap narrow page">${back}
       <div><h1>Brand Deal/UGC Manager</h1><p class="sub" style="margin-top:6px;font-size:15px">Keep track of every brand deal and UGC job: what you agreed, when it's due and whether it's paid.</p></div>
-      <div class="card pro" style="display:flex;flex-wrap:wrap;align-items:center;gap:16px">${ICON.lock}<div style="flex:1 1 320px"><p style="font-weight:700">The Brand Deal/UGC Manager is part of Pro</p><p class="sub">See what brands still owe you, spot overdue invoices and how much deals paid you this year.</p></div><a class="btn dark" href="#/settings">Get Pro · $29 once</a></div>
+      <div class="card pro" style="display:flex;flex-wrap:wrap;align-items:center;gap:16px">${ICON.lock}<div style="flex:1 1 320px"><p style="font-weight:700">The Brand Deal/UGC Manager is part of Pro</p><p class="sub">See what brands still owe you, spot overdue invoices and how much deals paid you this year.</p></div><a class="btn dark" href="#/settings">Get Pro · ${'$'}${proPrice()} once</a></div>
       ${S.deals.length ? `<section class="section"><h2>Your deals</h2>${S.deals.map(dealRow).join('')}</section>` : ''}
     </div>`);
   }
@@ -1892,7 +1896,7 @@ function viewGoals() {
     <h2>Saving for</h2>
     ${open.length ? open.map((g, i) => (ed === `goal:${g.id}` ? goalForm(g) : S.ui.buying === g.id ? buyForm(g) : goalCard(g, true, i, open.length))).join('') : '<div class="card"><p class="sub">No open goals. Add one to start filling it.</p></div>'}
   </section>
-  ${!pro ? `<div class="card pro" style="display:flex;flex-wrap:wrap;align-items:center;gap:16px">${ICON.lock}<div style="flex:1 1 320px"><p style="font-weight:700">Saving for more than one thing?</p><p class="sub">Pro gives you unlimited goals, funded in the order you choose.</p></div><a class="btn dark" href="#/settings">Get Pro · $29 once</a></div>` : ''}
+  ${!pro ? `<div class="card pro" style="display:flex;flex-wrap:wrap;align-items:center;gap:16px">${ICON.lock}<div style="flex:1 1 320px"><p style="font-weight:700">Saving for more than one thing?</p><p class="sub">Pro gives you unlimited goals, funded in the order you choose.</p></div><a class="btn dark" href="#/settings">Get Pro · ${'$'}${proPrice()} once</a></div>` : ''}
   ${bought.length ? `<section class="section"><h2>Achieved</h2>${bought.map(boughtCard).join('')}</section>` : ''}
   </div>`);
 }
@@ -1979,7 +1983,7 @@ function viewSettings(params) {
   ${paying ? `<section class="card pad pro">${head('Thank you! Finishing your upgrade…', 'Stripe is confirming your payment. Pro turns on here in a few seconds. You can stay on this page.')}</section>` : pro ? `<section class="card pad pro">${head('Your plan: Pro', 'Unlimited platforms, streams and goals, all your history and charts. Thank you!')}</section>` : `
   <section class="card pad pro">
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:16px">
-      ${head('Your plan: Free', 'Get Pro for $29. One-time payment, no subscription.')}
+      ${head('Your plan: Free', isReferred() ? `Get Pro for <s>$${PRO_PRICE}</s> <strong>$${PRO_PRICE_REFERRED}</strong>: $${PRO_PRICE - PRO_PRICE_REFERRED} off from your affiliate link. One-time payment, no subscription.` : `Get Pro for $${PRO_PRICE}. One-time payment, no subscription.`)}
       <button class="btn dark" type="button" data-act="upgrade">Upgrade to Pro</button>
     </div>
     <ul style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:15px;line-height:1.4">
@@ -2227,7 +2231,7 @@ document.addEventListener('click', (e) => {
   const id = el.dataset.id;
   const actions = {
     'ref-copy': async () => { try { await navigator.clipboard.writeText(refLink()); toast('Link copied.'); } catch { $('ref-link').select(); toast('Press Copy on your keyboard to copy it.'); } },
-    'ref-share': async () => { try { await navigator.share({ text: 'I track my creator growth, income and goals with this. Try it free:', url: refLink() }); } catch { /* closed */ } },
+    'ref-share': async () => { try { await navigator.share({ text: `I track my creator growth, income and goals with this. Try it free, and get $${PRO_PRICE - PRO_PRICE_REFERRED} off Pro with my link:`, url: refLink() }); } catch { /* closed */ } },
     'aff-copy': async () => { try { await navigator.clipboard.writeText(el.dataset.v); toast('PayPal email copied.'); } catch { toast(el.dataset.v); } },
     'aff-paid': () => {
       const ref = prompt(`Paid ${el.dataset.v} in PayPal? Paste the PayPal transaction ID (optional), then OK.`);
@@ -2307,7 +2311,8 @@ document.addEventListener('click', (e) => {
     },
     'remove-row': () => { el.closest('.set-row').remove(); updateAddButtons(); },
     upgrade: () => {
-      const url = window.CT_CONFIG.proPaymentLink;
+      const c = window.CT_CONFIG;
+      const url = (isReferred() && c.proPaymentLinkReferred) || c.proPaymentLink;
       if (!url) { toast('Payments open soon. Have a Pro code? Enter it below.'); $('code')?.focus(); return; }
       const q = new URLSearchParams({ client_reference_id: S.session.user.id, prefilled_email: S.session.user.email });
       location.href = `${url}${url.includes('?') ? '&' : '?'}${q}`;

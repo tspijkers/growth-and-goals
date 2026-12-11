@@ -1,6 +1,6 @@
 # Growth, Income & Goals
 
-A tracker where creators log their monthly platform stats and income by hand and fund their goals with after-tax money. Free to use, with a one-time $29 Pro upgrade or a Pro code.
+A tracker where creators log their monthly platform stats and income by hand and fund their goals with after-tax money. Free to use, with a one-time $49 Pro upgrade ($39 through an affiliate link) or a Pro code.
 
 ## What's here
 
@@ -93,13 +93,14 @@ order by r.redeemed_at desc;
 
 - Adding opted-in users to a Resend marketing audience (needs a small server function)
 - Goal pictures (Pro)
-- The $29 payment (Pro can be unlocked with a code for now)
+- The $49 / $39 payment (Pro can be unlocked with a code for now)
 
 ## Payments (Stripe Managed Payments)
 
-1. Stripe: a $29 one-time Pro product, a Payment Link with Managed Payments on,
+1. Stripe: a $49 and a $39 one-time Pro price, each with a Payment Link with Managed Payments on,
    and after payment redirect to `https://track.tommyspijkers.com/#/settings?paid=1`.
-2. Put the Payment Link in `docs/config.js` as `proPaymentLink`.
+2. Put the $49 Payment Link in `docs/config.js` as `proPaymentLink`, and the $39 one
+   (for accounts that signed up through an affiliate link) as `proPaymentLinkReferred`.
 3. Stripe webhook to `https://azsxzywoejzeltujmray.supabase.co/functions/v1/stripe-webhook`
    with events `checkout.session.completed`, `checkout.session.async_payment_succeeded`
    and `charge.refunded`.

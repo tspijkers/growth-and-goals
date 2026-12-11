@@ -295,7 +295,7 @@ function growth(a, b) {
 const signOf = (n) => (n > 0 ? '+' : n < 0 ? '−' : '');
 const toneOf = (n) => (n > 0 ? 'up' : n < 0 ? 'down' : 'sub');
 const growNum = (g, fmt = int) => (g ? `<span class="${toneOf(g.d)}">${signOf(g.d)}${fmt(Math.abs(g.d))}</span>` : '<span class="sub">–</span>');
-const growPct = (g) => (g && g.p != null ? `<span class="${toneOf(g.p)}">${signOf(g.p)}${Math.abs(g.p).toFixed(Math.abs(g.p) < 10 && g.p !== 0 ? 1 : 0)}%</span>` : '<span class="sub">–</span>');
+const growPct = (g) => (g && g.p != null ? `<span class="${toneOf(g.p)}">${signOf(g.p)}${Math.abs(g.p) < 10 && g.p !== 0 ? Math.abs(g.p).toFixed(1) : int(Math.abs(g.p))}%</span>` : '<span class="sub">–</span>');
 
 // Sorts items by a key like 'views', 'views-d' (growth) or 'views-p' (growth %).
 function sortBy(items, key, now, before, nameOf) {
@@ -355,7 +355,7 @@ function viewDashboard() {
       ${S.platforms.length > 1 ? `<div style="display:flex;align-items:center;gap:8px"><label for="plat-sort" class="sub">Sort by</label><select class="inp" id="plat-sort" data-act="plat-sort" style="width:auto;padding:6px 10px">${PLAT_SORTS.map(([v, t]) => `<option value="${v}" ${v === (S.ui.platSort || '') ? 'selected' : ''}>${t}</option>`).join('')}</select></div>` : ''}
       <a href="#/settings" style="font-size:14px;font-weight:600">+ Add another platform</a></div></div>
     ${(() => {
-      const tot = (r, k) => (r ? S.platforms.reduce((n, p) => n + Number(r.byPlatform[p.id]?.[k] || 0), 0) : null);
+      const tot = (r, k) => (r && S.platforms.some((p) => r.byPlatform[p.id]?.[k] != null) ? S.platforms.reduce((n, p) => n + Number(r.byPlatform[p.id]?.[k] || 0), 0) : null);
       const T = (r) => (r ? { followers: tot(r, 'followers'), views: tot(r, 'views'), posts: tot(r, 'posts') } : null);
       return rowCard({ name: 'Total Reach', sub: `All ${S.platforms.length} platform${S.platforms.length === 1 ? '' : 's'}` }, platformCells(T(last), T(prev)), 'combined');
     })()}

@@ -12,6 +12,7 @@ A tracker where creators log their monthly platform stats and income by hand and
 | `supabase/migrations/0002_delete_by_email.sql` | Account deletion only after an emailed link is clicked |
 | `tests/ui/` | Click through the app with a stand-in database: run `tests/ui/build.sh`, then open `tests/ui/index.html` through a local server |
 | `supabase/functions/feedback/index.ts` | Emails feature requests from the app to you through Resend. Deploy it in Supabase (Edge Functions), name it `feedback`, turn off "Verify JWT" (it checks the login itself), and set the secrets `RESEND_API_KEY` and `FEEDBACK_TO` |
+| `scripts/bump-version.sh` | Run before each publish: tags the style and code files with a new version so browsers don't show a stale mix |
 | `docs/config.js` | Your Supabase URL and anon key go here |
 | `tests/schema.test.mjs` | 14 checks of the database rules, run in a local Postgres (`npm install`, then `npm test`) |
 

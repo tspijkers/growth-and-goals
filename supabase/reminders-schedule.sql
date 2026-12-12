@@ -14,7 +14,7 @@ create extension if not exists pg_net;
 select net.http_post(
   url := 'https://azsxzywoejzeltujmray.supabase.co/functions/v1/reminders',
   headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', 'michela-and-evan-06112016'),
-  body := '{"test_to": "hello@tommyspijkers.com"}'::jsonb,
+  body := '{"test_to": "track@tommyspijkers.com"}'::jsonb,
   timeout_milliseconds := 30000
 );
 

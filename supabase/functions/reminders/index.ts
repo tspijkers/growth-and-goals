@@ -88,6 +88,7 @@ function email(to: string, token: string, key: string) {
   return {
     from: Deno.env.get('REMINDER_FROM') || FROM,
     to: [to],
+    reply_to: 'track@tommyspijkers.com',
     subject: `Time to log your ${name} numbers`,
     html,
     text,

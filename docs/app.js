@@ -423,7 +423,9 @@ function viewDashboard() {
   </section>
 
   <section class="section">
-    <div class="section-head"><h2>Income</h2>${empty ? '' : `<span class="sub">Last month: ${monthName(last.key)}</span>`}</div>
+    <div class="section-head"><h2>Income</h2><div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+      ${empty ? '' : `<span class="sub">Last month: ${monthName(last.key)}</span>`}
+      <a href="#/settings" style="font-size:14px;font-weight:600">+ Add income stream</a></div></div>
     ${S.streams.length ? '' : '<div class="card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px"><div><p style="font-weight:700">Add your revenue streams</p><p class="sub">Tell the app where your money comes from, like brand deals or ad revenue, so you can log your income.</p></div><a class="btn primary" href="#/settings">Open Settings</a></div>'}
     ${empty ? '' : `<div class="row-wrap">
       ${stat('Total income', money(last.total), prev ? `${change(pct(last.total, prev.total), '%') || 'Same as'} ${pct(last.total, prev.total) ? 'vs' : ''} ${shortMonth(prev.key)}` : monthName(last.key))}

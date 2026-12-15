@@ -2334,7 +2334,7 @@ document.addEventListener('click', (e) => {
     'share-send': sendShare,
     signout: () => { // forget the page you were on, so the next sign-in starts on the dashboard
       history.replaceState(null, '', location.pathname + location.search);
-      return sb.auth.signOut();
+      return sb.auth.signOut({ scope: 'local' }); // only this device; the others stay signed in
     },
     'delete-request': () => busy(el, requestDelete),
     'delete-confirm': () => confirmDelete(el),
@@ -2562,8 +2562,19 @@ async function start() {
   if (unsubscribe) return turnOffReminders(unsubscribe);
   rememberReferral();
 
-  sb.auth.onAuthStateChange((_event, session) => {
+  // Someone who is signed in on this device never sees the sign-in page while the app
+  // opens. With a bad connection Supabase first reports "no session" although the saved
+  // one is still good; it keeps trying and reports the session once it gets through.
+  const savedLogin = () => !!localStorage.getItem(sb.auth.storageKey);
+  if (savedLogin()) { $('main').innerHTML = '<p class="loading">Loading…</p>'; show('v-app'); }
+
+  sb.auth.onAuthStateChange((event, session) => {
     setTimeout(async () => {
+      if (!session && event === 'INITIAL_SESSION' && savedLogin()) {
+        $('main').innerHTML = '<p class="loading">Can\'t connect right now. You\'re still signed in.<br><br><button class="btn" type="button" onclick="location.reload()">Try again</button></p>';
+        show('v-app');
+        return;
+      }
       const was = S.session?.user?.id;
       S.session = session;
       if (session) localStorage.setItem('gig-has-account', '1');

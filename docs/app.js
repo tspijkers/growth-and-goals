@@ -423,9 +423,7 @@ function viewDashboard() {
   </section>
 
   <section class="section">
-    <div class="section-head"><h2>Income</h2><div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
-      ${empty ? '' : `<span class="sub">Last month: ${monthName(last.key)}</span>`}
-      <a href="#/settings" style="font-size:14px;font-weight:600">+ Add income stream</a></div></div>
+    <div class="section-head"><h2>Income</h2>${empty ? '' : `<span class="sub">Last month: ${monthName(last.key)}</span>`}</div>
     ${S.streams.length ? '' : '<div class="card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px"><div><p style="font-weight:700">Add your revenue streams</p><p class="sub">Tell the app where your money comes from, like brand deals or ad revenue, so you can log your income.</p></div><a class="btn primary" href="#/settings">Open Settings</a></div>'}
     ${empty ? '' : `<div class="row-wrap">
       ${stat('Total income', money(last.total), prev ? `${change(pct(last.total, prev.total), '%') || 'Same as'} ${pct(last.total, prev.total) ? 'vs' : ''} ${shortMonth(prev.key)}` : monthName(last.key))}
@@ -441,8 +439,9 @@ function viewDashboard() {
       const sorts = [['', 'Alphabetical'], ['month', 'Last month'], ['month-d', 'Growth'], ['month-p', 'Growth %'], ['total', trail]];
       const now = (st, k) => (k === 'total' ? sum(inTrail.map((r) => r.byStream[st.id] || 0)) : last ? last.byStream[st.id] || 0 : null);
       const before = (st) => (prev ? prev.byStream[st.id] || 0 : null);
-      return `<div class="section-head" style="margin-top:6px"><p class="lbl">By revenue stream</p>
-        ${S.streams.length > 1 ? `<div style="display:flex;align-items:center;gap:8px"><label for="stream-sort" class="sub">Sort by</label><select class="inp" id="stream-sort" data-act="stream-sort" style="width:auto;padding:6px 10px">${sorts.map(([v, t]) => `<option value="${v}" ${v === (S.ui.streamSort || '') ? 'selected' : ''}>${t}</option>`).join('')}</select></div>` : ''}</div>
+      return `<div class="section-head" style="margin-top:6px"><p class="lbl">By revenue stream</p><div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+        ${S.streams.length > 1 ? `<div style="display:flex;align-items:center;gap:8px"><label for="stream-sort" class="sub">Sort by</label><select class="inp" id="stream-sort" data-act="stream-sort" style="width:auto;padding:6px 10px">${sorts.map(([v, t]) => `<option value="${v}" ${v === (S.ui.streamSort || '') ? 'selected' : ''}>${t}</option>`).join('')}</select></div>` : ''}
+        <a href="#/settings" style="font-size:14px;font-weight:600">+ Add Revenue Stream</a></div></div>
       ${sortBy(S.streams, S.ui.streamSort, now, before, (st) => st.name).map((st) => {
         const g = growth(now(st, 'month'), before(st));
         return rowCard({ name: esc(st.name) }, [
